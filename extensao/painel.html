@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Analisador de Logs</title>
+  <link rel="stylesheet" href="painel.css">
+  <script type="module" src="painel.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Analisador de Logs</h1>
+    <p id="site"></p>
+    <button id="iniciar" disabled>Iniciar captura</button>
+    <button id="rapida" disabled>Recarregar e analisar</button>
+    <button id="parar" hidden disabled>Parar captura</button>
+    <label id="opcao-print"><input type="checkbox" id="com-prints"> Incluir imagens da tela quando ocorrer um erro</label>
+    <button id="exportar" hidden>Exportar relatório HTML</button>
+    <p id="estado" role="status"></p>
+    <ol id="resultados" aria-label="Ocorrências observadas"></ol>
+  </main>
+</body>
+</html>

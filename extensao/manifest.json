@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Analisador de Logs",
+  "version": "1.3.0",
+  "description": "Identifica a aba ativa e captura erros durante o carregamento.",
+  "minimum_chrome_version": "118",
+  "permissions": ["activeTab", "debugger", "storage"],
+  "background": { "service_worker": "captura.js" },
+  "action": { "default_popup": "painel.html" }
+}
