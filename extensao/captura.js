@@ -59,6 +59,7 @@ async function encerrar(tabId, captura, falha = "") {
   if (captura.conectado) pendentes.push(pararCliques(alvo, captura));
   await Promise.allSettled(pendentes);
   if (captura.conectado) await chrome.debugger.detach(alvo).catch(() => {});
+  captura.pontosCliques.length = 0;
   captura.fase = "concluida";
   if (capturas.get(tabId) !== captura) return;
   try {
@@ -76,6 +77,7 @@ async function iniciar(tabId, rapida) {
     tabId,
     inicio: Date.now(),
     cliques: [],
+    pontosCliques: [],
     totalCliques: 0,
     prints: {},
     caracteresPrint: 0,

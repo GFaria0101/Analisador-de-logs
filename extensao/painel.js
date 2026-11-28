@@ -61,7 +61,10 @@ function montarOcorrencia(erro, imagem) {
     const print = document.createElement("img");
     print.src = "data:image/jpeg;base64," + imagem;
     print.alt = "Área visível da aba capturada após a ocorrência";
-    figura.append(print, elemento("figcaption", print.alt));
+    const legenda = erro.printMarcado
+      ? "Os círculos vermelhos assinalam os cliques. Os números correspondem ao histórico."
+      : print.alt;
+    figura.append(print, elemento("figcaption", legenda));
     item.append(figura);
   }
   return item;
