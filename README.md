@@ -72,10 +72,10 @@ Para testar essa informação, inicie a captura manual na página local e clique
 
 ### Exportar relatório com cliques e imagens
 
-1. Para incluir imagens, marque **Incluir imagens da tela quando ocorrer um erro** antes de iniciar. O histórico de cliques está disponível com ou sem imagens.
-2. Inicie a captura manual e reproduza a falha na mesma aba.
-3. Pare a captura e clique em **Exportar relatório HTML**. Abra o ficheiro no navegador para consultar os resultados offline.
+1. Inicie a captura manual e reproduza a falha na mesma aba.
+2. Ao registar uma ocorrência de erro ou aviso HTTP, o analisador pede automaticamente uma imagem da área visível. Ocorrências idênticas agrupadas partilham a imagem da primeira ocorrência.
+3. Pare a captura para ver as imagens no painel. Clique em **Exportar relatório HTML** para guardar o diagnóstico e as imagens num ficheiro que abre offline.
 
-O relatório inclui os últimos 80 cliques na tela principal, com horário, elemento, rótulo quando disponível e posição na área visível. Um erro pode mostrar o último clique observado até 15 segundos antes. Esse clique serve de pista para reprodução. Cliques dentro de iframes podem não aparecer e a extensão não regista o texto digitado nos campos.
+O relatório inclui os últimos 80 cliques na tela principal, com horário, elemento e rótulo quando disponível. Um erro pode mostrar o último clique observado até 15 segundos antes. Esse clique serve de pista para reprodução. Cliques dentro de iframes podem não aparecer e a extensão não regista o texto digitado nos campos.
 
-Ao ativar as imagens, a extensão tenta guardar até oito capturas da área visível, pedidas logo após erros distintos. A página pode mudar entre o clique e a imagem. A imagem mostra o conteúdo que estiver visível naquele momento, incluindo possíveis dados do trabalho. Reveja o ficheiro antes de partilhá-lo. O relatório é criado localmente pelo navegador.
+As imagens são reduzidas quando necessário para caber no relatório e ficam limitadas pelo espaço disponível por captura. Se o navegador recusar a imagem ou atingir o limite, o motivo aparece junto à ocorrência. A imagem inclui o conteúdo visível na aba, incluindo possíveis dados do trabalho. Reveja o ficheiro antes de partilhá-lo. O relatório é criado localmente pelo navegador.

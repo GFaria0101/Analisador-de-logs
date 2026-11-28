@@ -1,7 +1,8 @@
 const MUNDO_CLIQUES = "analisador-de-logs";
 const BINDING_CLIQUE = "__analisadorRegistarClique";
 const MAX_CLIQUES = 80;
-const MAX_PRINTS = 8;
+const ORCAMENTO_IMAGENS_BASE64 = 4000000;
+const TEMPO_LIMITE_PRINT_MS = 3500;
 const MAX_IMAGEM_BASE64 = 300000;
 const INTERVALO_CLIQUE_MS = 15000;
 
@@ -23,8 +24,6 @@ function observarCliques() {
       etiqueta: etiqueta.trim().replace(/\s+/g, " ").slice(0, 140),
       titulo: document.title.slice(0, 140),
       url: location.href,
-      x: evento.clientX,
-      y: evento.clientY,
       teclado: evento.detail === 0,
     }));
   }, { capture: true, passive: true, signal: controlador.signal });
@@ -65,7 +64,7 @@ function guardarClique(captura, payload) {
   } catch {
     return;
   }
-  if (!dados || typeof dados.elemento !== "string" || !Number.isFinite(dados.x) || !Number.isFinite(dados.y)) return;
+  if (!dados || typeof dados.elemento !== "string") return;
   const clique = {
     id: ++captura.totalCliques,
     instante: Date.now(),
@@ -73,31 +72,81 @@ function guardarClique(captura, payload) {
     titulo: dados.titulo,
     elemento: dados.elemento,
     etiqueta: dados.etiqueta,
-    x: dados.x,
-    y: dados.y,
     teclado: dados.teclado,
   };
   captura.cliques.push(clique);
   if (captura.cliques.length > MAX_CLIQUES) captura.cliques.shift();
 }
 
+async function compactarPrint(data) {
+  if (data.length <= MAX_IMAGEM_BASE64) return data;
+  const bytes = Uint8Array.from(atob(data), caractere => caractere.charCodeAt(0));
+  const imagem = await createImageBitmap(new Blob([bytes], { type: "image/jpeg" }));
+  try {
+    for (const larguraMaxima of [1280, 800]) {
+      const escala = Math.min(1, larguraMaxima / Math.max(imagem.width, imagem.height));
+      const tela = new OffscreenCanvas(
+        Math.max(1, Math.round(imagem.width * escala)),
+        Math.max(1, Math.round(imagem.height * escala)),
+      );
+      tela.getContext("2d").drawImage(imagem, 0, 0, tela.width, tela.height);
+      const jpeg = await tela.convertToBlob({ type: "image/jpeg", quality: 0.55 });
+      if (jpeg.size > MAX_IMAGEM_BASE64 * 0.75) continue;
+      const reduzida = new Uint8Array(await jpeg.arrayBuffer());
+      let binario = "";
+      for (let inicio = 0; inicio < reduzida.length; inicio += 16384) {
+        binario += String.fromCharCode(...reduzida.subarray(inicio, inicio + 16384));
+      }
+      return btoa(binario);
+    }
+    throw new Error("A imagem excedeu o tamanho máximo mesmo depois de reduzida.");
+  } finally {
+    imagem.close();
+  }
+}
+
+async function capturarImagem(alvo) {
+  try {
+    const { data } = await chrome.debugger.sendCommand(alvo, "Page.captureScreenshot", {
+      format: "jpeg", quality: 55, captureBeyondViewport: false,
+    });
+    if (data) return data;
+  } catch {
+    // Tenta novamente a partir da vista do renderizador da mesma aba.
+  }
+  const { data } = await chrome.debugger.sendCommand(alvo, "Page.captureScreenshot", {
+    format: "jpeg", quality: 45, fromSurface: false, captureBeyondViewport: false,
+  });
+  if (!data) throw new Error("O navegador devolveu uma imagem vazia.");
+  return data;
+}
+
 function pedirPrint(captura, erro) {
-  if (!captura.comPrints || erro.tipo === "Aviso HTTP") return;
-  if (captura.totalPrints >= MAX_PRINTS) {
+  if (captura.caracteresPrint >= ORCAMENTO_IMAGENS_BASE64) {
     erro.print = "limite";
     return;
   }
-  captura.totalPrints++;
   erro.print = "pendente";
-  const tarefa = chrome.debugger.sendCommand({ tabId: captura.tabId }, "Page.captureScreenshot", {
-    format: "jpeg", quality: 45, captureBeyondViewport: false,
-  }).then(({ data }) => {
-    if (!data || data.length > MAX_IMAGEM_BASE64) {
-      erro.print = "indisponível";
+  let timer;
+  const limite = new Promise((_, rejeitar) => {
+    timer = setTimeout(() => rejeitar(new Error("O navegador excedeu o tempo de captura da imagem.")), TEMPO_LIMITE_PRINT_MS);
+  });
+
+  const tarefa = Promise.race([
+    capturarImagem({ tabId: captura.tabId }).then(compactarPrint),
+    limite,
+  ]).then(data => {
+    if (captura.caracteresPrint + data.length > ORCAMENTO_IMAGENS_BASE64) {
+      erro.print = "limite";
       return;
     }
     captura.prints[erro.id] = data;
+    captura.caracteresPrint += data.length;
     erro.print = "incluído";
-  }).catch(() => { erro.print = "indisponível"; });
+  }).catch(erroCaptura => {
+    erro.print = "indisponível";
+    erro.detalhePrint = String(erroCaptura.message || erroCaptura).slice(0, 250);
+  }).finally(() => clearTimeout(timer));
+
   captura.tarefasPrint.push(tarefa);
 }

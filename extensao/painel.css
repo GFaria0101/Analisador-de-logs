@@ -11,6 +11,7 @@ li { padding-bottom: 10px; border-bottom: 1px solid color-mix(in srgb, currentCo
 dl { margin: 8px 0 0; font-size: .9rem; }
 dt { font-weight: 600; }
 dd { margin: 0 0 5px; }
-#opcao-print { display: block; margin-top: 10px; }
-#opcao-print[hidden] { display: none; }
 #exportar { margin-top: 10px; }
+figure { margin: 8px 0 0; }
+figure img { display: block; width: 100%; height: auto; }
+figcaption { font-size: .8rem; }

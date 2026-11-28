@@ -3,8 +3,6 @@ const botao = document.querySelector("#iniciar");
 const rapida = document.querySelector("#rapida");
 const parar = document.querySelector("#parar");
 const exportar = document.querySelector("#exportar");
-const comPrints = document.querySelector("#com-prints");
-const opcaoPrint = document.querySelector("#opcao-print");
 const estado = document.querySelector("#estado");
 const lista = document.querySelector("#resultados");
 
@@ -28,8 +26,7 @@ function elemento(tag, texto) {
 
 function descreverClique(clique) {
   const alvo = clique.etiqueta ? `${clique.elemento} “${clique.etiqueta}”` : clique.elemento;
-  const posicao = clique.teclado ? "ativado por teclado" : `x ${clique.x}, y ${clique.y} na área visível`;
-  return `#${clique.id} · ${hora.format(clique.instante)} · ${alvo} · ${posicao} · ${clique.rota}`;
+  return `#${clique.id} · ${hora.format(clique.instante)} · ${alvo} · ${clique.rota}`;
 }
 
 function montarOcorrencia(erro, imagem) {
@@ -48,8 +45,9 @@ function montarOcorrencia(erro, imagem) {
     ["Horário", erro.primeiro && (erro.total > 1
       ? `${hora.format(erro.primeiro)}–${hora.format(erro.ultimo)}` : hora.format(erro.primeiro))],
     ["Imagem da tela", ({
-      "incluído": imagem ? "" : "Disponível no relatório HTML",
-      "indisponível": "Imagem indisponível ou acima do tamanho permitido",
+      "incluído": "",
+      "pendente": "A capturar automaticamente…",
+      "indisponível": erro.detalhePrint || "O navegador não disponibilizou a imagem.",
       "limite": "A captura atingiu o limite de imagens",
     })[erro.print]],
   ];
@@ -125,17 +123,14 @@ figure{margin:1rem 0}img{max-width:100%;height:auto}
 async function preparar() {
   const [aba] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!aba?.url) {
-    opcaoPrint.hidden = true;
     estado.textContent = "O navegador não disponibilizou o endereço da aba. Abra um site HTTP ou HTTPS e confira se a extensão tem acesso ao site.";
     return;
   }
   if (aba.url.startsWith("file:")) {
-    opcaoPrint.hidden = true;
     estado.textContent = "Esta aba mostra um ficheiro local. Para testar, inicie o servidor e abra http://127.0.0.1:8765/.";
     return;
   }
   if (!/^https?:\/\//.test(aba.url)) {
-    opcaoPrint.hidden = true;
     estado.textContent = "Abra uma página HTTP ou HTTPS para analisar.";
     return;
   }
@@ -151,9 +146,8 @@ async function preparar() {
       botao.disabled = rapida.disabled = Boolean(ativo);
       parar.hidden = !ativo;
       parar.disabled = captura?.fase !== "capturando" || !captura.coletando;
-      opcaoPrint.hidden = Boolean(ativo);
       exportar.hidden = captura?.fase !== "concluida";
-      lista.replaceChildren(...(captura?.erros ?? []).map(erro => montarOcorrencia(erro)));
+      lista.replaceChildren(...(captura?.erros ?? []).map(erro => montarOcorrencia(erro, captura?.prints?.[erro.id])));
       if (!captura) {
         estado.textContent = "Inicie uma captura para testar a página no seu ritmo.";
       } else if (ativo) {
@@ -189,7 +183,7 @@ async function preparar() {
     clearTimeout(atualizacao);
     botao.disabled = rapida.disabled = parar.disabled = true;
     try {
-      await chrome.runtime.sendMessage({ acao, rapida: recarregar, comPrints: comPrints.checked, tabId: aba.id });
+      await chrome.runtime.sendMessage({ acao, rapida: recarregar, tabId: aba.id });
       await atualizar();
     } catch (erro) {
       estado.textContent = erro.message;

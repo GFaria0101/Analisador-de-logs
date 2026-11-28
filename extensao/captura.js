@@ -36,7 +36,6 @@ function estadoDaCaptura(captura) {
     rotaInicial: captura.rotaInicial,
     totalCliques: captura.totalCliques,
     avisoCliques: captura.avisoCliques,
-    comPrints: captura.comPrints,
     falha: captura.falha,
     carregou: captura.carregou,
     rapida: captura.rapida,
@@ -55,11 +54,11 @@ async function encerrar(tabId, captura, falha = "") {
   clearTimeout(captura.timer);
   captura.fase = "encerrando";
   captura.falha = falha;
-  if (captura.conectado) {
-    const alvo = { tabId };
-    await Promise.allSettled([...captura.tarefasPrint, pararCliques(alvo, captura)]);
-    await chrome.debugger.detach({ tabId }).catch(() => {});
-  }
+  const alvo = { tabId };
+  const pendentes = [...captura.tarefasPrint];
+  if (captura.conectado) pendentes.push(pararCliques(alvo, captura));
+  await Promise.allSettled(pendentes);
+  if (captura.conectado) await chrome.debugger.detach(alvo).catch(() => {});
   captura.fase = "concluida";
   if (capturas.get(tabId) !== captura) return;
   try {
@@ -69,18 +68,17 @@ async function encerrar(tabId, captura, falha = "") {
   }
 }
 
-async function iniciar(tabId, rapida, comPrints) {
+async function iniciar(tabId, rapida) {
   const anterior = capturas.get(tabId);
   if (anterior && anterior.fase !== "concluida") return;
   const captura = {
     fase: "capturando",
     tabId,
     inicio: Date.now(),
-    comPrints,
     cliques: [],
     totalCliques: 0,
     prints: {},
-    totalPrints: 0,
+    caracteresPrint: 0,
     tarefasPrint: [],
     erros: new Map(),
     requisicoes: new Map(),
@@ -219,7 +217,7 @@ chrome.runtime.onMessage.addListener((mensagem, remetente, responder) => {
   if (remetente.url !== chrome.runtime.getURL("painel.html") || !Number.isInteger(mensagem.tabId)) return;
   const { tabId } = mensagem;
   if (mensagem.acao === "iniciar") {
-    void iniciar(tabId, mensagem.rapida === true, mensagem.comPrints === true);
+    void iniciar(tabId, mensagem.rapida === true);
     responder(true);
   } else if (mensagem.acao === "parar") {
     const captura = capturas.get(tabId);
@@ -229,7 +227,13 @@ chrome.runtime.onMessage.addListener((mensagem, remetente, responder) => {
     const exportar = mensagem.acao === "exportar";
     const captura = capturas.get(tabId);
     if (captura) {
-      responder(exportar ? relatorioDaCaptura(captura) : estadoDaCaptura(captura));
+      if (exportar) {
+        responder(relatorioDaCaptura(captura));
+      } else {
+        const estado = estadoDaCaptura(captura);
+        if (captura.fase === "concluida") estado.prints = captura.prints;
+        responder(estado);
+      }
     } else {
       const chave = String(tabId);
       chrome.storage.session.get(chave).then(
@@ -238,7 +242,7 @@ chrome.runtime.onMessage.addListener((mensagem, remetente, responder) => {
           if (!relatorio || exportar) {
             responder(relatorio ?? null);
           } else {
-            const { cliques, prints, ...estado } = relatorio;
+            const { cliques, ...estado } = relatorio;
             responder(estado);
           }
         },
