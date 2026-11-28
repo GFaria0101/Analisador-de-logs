@@ -60,6 +60,8 @@ async function encerrar(tabId, captura, falha = "") {
   await Promise.allSettled(pendentes);
   if (captura.conectado) await chrome.debugger.detach(alvo).catch(() => {});
   captura.pontosCliques.length = 0;
+  captura.quadroVisivel = null;
+  captura.quadroDoClique = null;
   captura.fase = "concluida";
   if (capturas.get(tabId) !== captura) return;
   try {
@@ -124,6 +126,7 @@ async function iniciar(tabId, rapida) {
     } catch {
       captura.avisoCliques = "O navegador não conseguiu ativar o registo de cliques nesta aba.";
     }
+    await iniciarQuadros(alvo);
     if (captura.fase !== "capturando") return;
     captura.coletando = true;
     if (rapida) {
@@ -138,7 +141,12 @@ async function iniciar(tabId, rapida) {
 
 chrome.debugger.onEvent.addListener((alvo, metodo, dados) => {
   const captura = capturas.get(alvo.tabId);
-  if (captura?.fase !== "capturando" || !captura.coletando) return;
+  if (!captura) return;
+  if (metodo === "Page.screencastFrame") {
+    guardarQuadro(alvo, captura, dados);
+    return;
+  }
+  if (captura.fase !== "capturando" || !captura.coletando) return;
 
   if (metodo === "Runtime.bindingCalled" && dados.name === BINDING_CLIQUE) {
     guardarClique(captura, dados.payload);

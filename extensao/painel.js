@@ -29,7 +29,17 @@ function descreverClique(clique) {
   return `#${clique.id} · ${hora.format(clique.instante)} · ${alvo} · ${clique.rota}`;
 }
 
-function montarOcorrencia(erro, imagem) {
+function anexarPrint(item, imagem, legenda) {
+  if (!imagem || !/^[a-z0-9+/]+={0,2}$/i.test(imagem)) return;
+  const figura = document.createElement("figure");
+  const print = document.createElement("img");
+  print.src = "data:image/jpeg;base64," + imagem;
+  print.alt = legenda;
+  figura.append(print, elemento("figcaption", legenda));
+  item.append(figura);
+}
+
+function montarOcorrencia(erro, prints) {
   const item = document.createElement("li");
   const titulo = erro.total > 1 ? `${erro.tipo} (${erro.total}×)` : erro.tipo;
   item.append(elemento("strong", titulo), elemento("span", erro.texto));
@@ -56,17 +66,15 @@ function montarOcorrencia(erro, imagem) {
     if (valor) contexto.append(elemento("dt", rotulo), elemento("dd", valor));
   }
   item.append(contexto);
-  if (imagem && /^[a-z0-9+/]+={0,2}$/i.test(imagem)) {
-    const figura = document.createElement("figure");
-    const print = document.createElement("img");
-    print.src = "data:image/jpeg;base64," + imagem;
-    print.alt = "Área visível da aba capturada após a ocorrência";
-    const legenda = erro.printMarcado
-      ? "Os círculos vermelhos assinalam os cliques. Os números correspondem ao histórico."
-      : print.alt;
-    figura.append(print, elemento("figcaption", legenda));
-    item.append(figura);
+  if (erro.printOrigem) {
+    anexarPrint(item, prints?.[`clique-${erro.printOrigem.cliqueId}`],
+      `Tela do clique #${erro.printOrigem.cliqueId} · ${erro.printOrigem.rota}. Os círculos vermelhos assinalam os cliques.`);
+  } else if (erro.print === "incluído" && !erro.printMarcado && erro.clique && erro.clique.rota !== erro.rota) {
+    item.append(elemento("small", "O clique foi noutra tela. A imagem dessa tela ficou indisponível."));
   }
+  anexarPrint(item, prints?.[erro.id], erro.printMarcado
+    ? "Tela após o erro. Os círculos vermelhos assinalam os cliques."
+    : "Tela após o erro.");
   return item;
 }
 
@@ -82,7 +90,7 @@ function baixarRelatorio(relatorio) {
   conteudo.append(elemento("h2", "Ocorrências"));
   if (relatorio.erros.length) {
     const ocorrencias = document.createElement("ol");
-    ocorrencias.append(...relatorio.erros.map(erro => montarOcorrencia(erro, relatorio.prints?.[erro.id])));
+    ocorrencias.append(...relatorio.erros.map(erro => montarOcorrencia(erro, relatorio.prints)));
     conteudo.append(ocorrencias);
   } else {
     conteudo.append(elemento("p", "Nenhuma ocorrência registada."));
@@ -150,7 +158,7 @@ async function preparar() {
       parar.hidden = !ativo;
       parar.disabled = captura?.fase !== "capturando" || !captura.coletando;
       exportar.hidden = captura?.fase !== "concluida";
-      lista.replaceChildren(...(captura?.erros ?? []).map(erro => montarOcorrencia(erro, captura?.prints?.[erro.id])));
+      lista.replaceChildren(...(captura?.erros ?? []).map(erro => montarOcorrencia(erro, captura?.prints)));
       if (!captura) {
         estado.textContent = "Inicie uma captura para testar a página no seu ritmo.";
       } else if (ativo) {

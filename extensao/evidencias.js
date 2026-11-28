@@ -24,6 +24,9 @@ function observarCliques() {
     const ponto = evento.detail > 0 && vista ? {
       x: (evento.clientX - vista.offsetLeft) / (vista.scale === 1 ? window.innerWidth : vista.width),
       y: (evento.clientY - vista.offsetTop) / (vista.scale === 1 ? window.innerHeight : vista.height),
+      tempo: Date.now(),
+      largura: vista.scale === 1 ? window.innerWidth : vista.width,
+      altura: vista.scale === 1 ? window.innerHeight : vista.height,
       pageX: vista.pageLeft,
       pageY: vista.pageTop,
       clientWidth: vista.width,
@@ -89,14 +92,52 @@ function guardarClique(captura, payload) {
   captura.cliques.push(clique);
   if (captura.cliques.length > MAX_CLIQUES) captura.cliques.shift();
 
-  const ponto = dados.ponto;
-  if (ponto && ponto.x >= 0 && ponto.x <= 1 && ponto.y >= 0 && ponto.y <= 1) {
-    captura.pontosCliques.push({
-      ...ponto, id: clique.id, instante: clique.instante, rota: clique.rota,
-      loader: captura.loaderPrincipal, navegacao: captura.navegacao,
-    });
-    if (captura.pontosCliques.length > MAX_CLIQUES) captura.pontosCliques.shift();
+  captura.quadroDoClique = null;
+  const posicao = dados.ponto;
+  if (!posicao || ![posicao.x, posicao.y].every(valor => Number.isFinite(valor) && valor >= 0 && valor <= 1)) return;
+  const ponto = {
+    ...posicao, id: clique.id, instante: clique.instante, rota: clique.rota,
+    loader: captura.loaderPrincipal, navegacao: captura.navegacao,
+  };
+  captura.pontosCliques.push(ponto);
+  if (captura.pontosCliques.length > MAX_CLIQUES) captura.pontosCliques.shift();
+
+  const quadro = captura.quadroVisivel;
+  if (quadro && quadro.rota === ponto.rota && quadro.loader === ponto.loader &&
+      quadro.navegacao === ponto.navegacao && quadro.instante <= ponto.tempo &&
+      quadroCorrespondeAoClique(quadro, ponto)) {
+    const pontos = captura.pontosCliques.filter(anterior => anterior.rota === ponto.rota &&
+      anterior.loader === ponto.loader && anterior.navegacao === ponto.navegacao &&
+      ponto.instante - anterior.instante <= INTERVALO_CLIQUE_MS &&
+      quadroCorrespondeAoClique(quadro, anterior)).slice(-MAX_MARCADORES_PRINT);
+    captura.quadroDoClique = { data: quadro.data, rota: ponto.rota, cliqueId: ponto.id, pontos };
   }
+}
+
+async function iniciarQuadros(alvo) {
+  await chrome.debugger.sendCommand(alvo, "Page.startScreencast", {
+    format: "jpeg", quality: 55, maxWidth: 1280, maxHeight: 900, everyNthFrame: 1,
+  }).catch(() => {});
+}
+
+function guardarQuadro(alvo, captura, quadro) {
+  void chrome.debugger.sendCommand(alvo, "Page.screencastFrameAck", { sessionId: quadro.sessionId }).catch(() => {});
+  if (captura.fase !== "capturando") return;
+  const instante = quadro.metadata.timestamp * 1000;
+  if (!Number.isFinite(instante) || instante < (captura.navegacao?.instante ?? 0)) return;
+  captura.quadroVisivel = quadro.data && quadro.data.length <= MAX_IMAGEM_BASE64 ? {
+    data: quadro.data, instante, vista: quadro.metadata, rota: captura.rota,
+    loader: captura.loaderPrincipal, navegacao: captura.navegacao,
+  } : null;
+}
+
+function quadroCorrespondeAoClique(quadro, ponto) {
+  const vista = quadro.vista;
+  const proporcao = (vista.deviceWidth / vista.deviceHeight) / (ponto.largura / ponto.altura);
+  return vista.offsetTop === 0 && Math.abs(proporcao - 1) <= 0.035 &&
+    Math.abs(vista.pageScaleFactor - ponto.scale) <= 0.01 &&
+    Math.abs(vista.scrollOffsetX - ponto.pageX) <= 1 &&
+    Math.abs(vista.scrollOffsetY - ponto.pageY) <= 1;
 }
 
 function mesmaAreaVisivel(ponto, vista) {
@@ -218,6 +259,25 @@ async function obterPrintComMarcadores(captura, erro) {
   return { data: await prepararPrint(dados), marcado: false };
 }
 
+async function obterEvidencias(captura, erro) {
+  const quadro = captura.quadroDoClique;
+  const telaDoErro = await obterPrintComMarcadores(captura, erro).catch(falha => ({ falha }));
+  if (telaDoErro.marcado || !quadro || quadro.cliqueId !== erro.clique?.id) return telaDoErro;
+  try {
+    const data = await prepararPrint(quadro.data, quadro.pontos);
+    return { ...telaDoErro, origem: { data, rota: quadro.rota, cliqueId: quadro.cliqueId } };
+  } catch {
+    return telaDoErro;
+  }
+}
+
+function guardarPrint(captura, chave, data) {
+  if (captura.caracteresPrint + data.length > ORCAMENTO_IMAGENS_BASE64) return false;
+  captura.prints[chave] = data;
+  captura.caracteresPrint += data.length;
+  return true;
+}
+
 function pedirPrint(captura, erro) {
   if (captura.caracteresPrint >= ORCAMENTO_IMAGENS_BASE64) {
     erro.print = "limite";
@@ -230,17 +290,22 @@ function pedirPrint(captura, erro) {
   });
 
   const tarefa = Promise.race([
-    obterPrintComMarcadores(captura, erro),
+    obterEvidencias(captura, erro),
     limite,
-  ]).then(({ data, marcado }) => {
-    if (captura.caracteresPrint + data.length > ORCAMENTO_IMAGENS_BASE64) {
-      erro.print = "limite";
-      return;
+  ]).then(({ data, marcado, origem, falha }) => {
+    if (origem) {
+      const chave = `clique-${origem.cliqueId}`;
+      if (captura.prints[chave] || guardarPrint(captura, chave, origem.data)) {
+        erro.printOrigem = { rota: origem.rota, cliqueId: origem.cliqueId };
+      }
     }
-    captura.prints[erro.id] = data;
-    captura.caracteresPrint += data.length;
-    erro.print = "incluído";
-    erro.printMarcado = marcado;
+    if (falha) throw falha;
+    if (guardarPrint(captura, erro.id, data)) {
+      erro.print = "incluído";
+      erro.printMarcado = marcado;
+    } else {
+      erro.print = "limite";
+    }
   }).catch(erroCaptura => {
     erro.print = "indisponível";
     erro.detalhePrint = String(erroCaptura.message || erroCaptura).slice(0, 250);
