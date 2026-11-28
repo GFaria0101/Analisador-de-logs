@@ -78,25 +78,27 @@ function diagnosticoRede(dados) {
   return "A requisição falhou no navegador antes de terminar.";
 }
 
-function contextoDaRequisicao(captura, dados, endereco) {
-  const pedido = captura.requisicoes.get(dados.requestId);
+function contextoDaRequisicao(captura, contexto, dados, endereco) {
+  const pedido = contexto.requisicoes.get(dados.requestId);
   const tipo = pedido?.tipo ?? dados.type;
   const url = enderecoSemConsulta(endereco) || pedido?.url;
-  const documento = tipo === "Document" && (pedido?.frameId ?? dados.frameId) === captura.framePrincipal;
+  const frameId = pedido?.frameId ?? dados.frameId;
+  const documento = tipo === "Document" && frameId === captura.framePrincipal;
   return {
+    ...informarContexto(captura, contexto, { frameId }),
     origem: [pedido?.metodo, url].filter(Boolean).join(" "),
     recurso: documento ? "Documento principal da tela" : tipo,
     telaDaRequisicao: documento ? "" : pedido?.rota,
   };
 }
 
-function acompanharRequisicao(captura, dados) {
-  const pedidos = captura.requisicoes;
+function acompanharRequisicao(captura, contexto, dados) {
+  const pedidos = contexto.requisicoes;
   pedidos.delete(dados.requestId);
   if (pedidos.size >= MAX_REQUISICOES) pedidos.delete(pedidos.keys().next().value);
   pedidos.set(dados.requestId, {
-    metodo: dados.request.method,
-    url: enderecoSemConsulta(dados.request.url),
+    metodo: dados.request?.method,
+    url: enderecoSemConsulta(dados.request?.url ?? dados.url),
     tipo: dados.type,
     frameId: dados.frameId,
     rota: captura.rota,

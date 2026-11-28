@@ -1,31 +1,32 @@
-importScripts("diagnostico.js", "evidencias.js");
+importScripts("diagnostico.js", "evidencias.js", "contextos.js", "logs.js");
 
 const capturas = new Map();
 const DURACAO_MS = 10000;
-const MAX_ERROS = 100;
 
-function registrar(captura, tipo, mensagem, detalhes) {
-  const instante = Date.now();
-  const texto = String(mensagem).slice(0, 1600);
-  const { rota, navegacao } = contextoDaRota(captura, instante);
+function registrar(captura, tipo, mensagem, detalhes, horario) {
+  const instante = Number.isFinite(horario) && horario >= 0 ? horario : Date.now();
+  const anterior = instante < captura.inicio;
+  const mensagemCompleta = String(mensagem);
+  const texto = mensagemCompleta.length <= 8000 ? mensagemCompleta : mensagemCompleta.slice(0, 8000) + "…";
+  const { rota, navegacao } = anterior ? {} : contextoDaRota(captura, instante);
   const transicao = navegacao && [navegacao.tipo, navegacao.de, navegacao.para, navegacao.instante];
   const ultimoClique = captura.cliques.at(-1);
-  const clique = ultimoClique && instante - ultimoClique.instante <= INTERVALO_CLIQUE_MS ? ultimoClique : null;
-  const chave = JSON.stringify([tipo, texto, detalhes, rota, transicao, clique?.id]);
+  const intervalo = ultimoClique && instante - ultimoClique.instante;
+  const clique = !anterior && ultimoClique && intervalo >= 0 && intervalo <= INTERVALO_CLIQUE_MS ? ultimoClique : null;
+  const chave = JSON.stringify([tipo, texto, detalhes, anterior, rota, transicao, clique?.id]);
   const existente = captura.erros.get(chave);
   if (existente) {
     existente.total++;
-    existente.ultimo = instante;
-  } else if (captura.erros.size < MAX_ERROS) {
-    const erro = {
-      id: captura.erros.size + 1, tipo, texto, rota, navegacao, clique,
-      primeiro: instante, ultimo: instante, total: 1, ...detalhes,
-    };
-    captura.erros.set(chave, erro);
-    pedirPrint(captura, erro);
-  } else {
-    captura.omitidos++;
+    existente.primeiro = Math.min(existente.primeiro, instante);
+    existente.ultimo = Math.max(existente.ultimo, instante);
+    return;
   }
+  const erro = {
+    id: captura.erros.size + 1, tipo, texto, rota, navegacao, clique, anterior,
+    primeiro: instante, ultimo: instante, total: 1, ...detalhes,
+  };
+  captura.erros.set(chave, erro);
+  if (!anterior) pedirPrint(captura, erro);
 }
 
 function estadoDaCaptura(captura) {
@@ -40,7 +41,9 @@ function estadoDaCaptura(captura) {
     carregou: captura.carregou,
     rapida: captura.rapida,
     coletando: captura.coletando,
-    omitidos: captura.omitidos,
+    avisoContextos: captura.avisoContextos,
+    avisoDominios: captura.avisoDominios,
+    avisoArmazenamento: captura.avisoArmazenamento,
     erros: [...captura.erros.values()],
   };
 }
@@ -62,13 +65,17 @@ async function encerrar(tabId, captura, falha = "") {
   captura.pontosCliques.length = 0;
   captura.quadroVisivel = null;
   captura.quadroDoClique = null;
-  captura.fase = "concluida";
-  if (capturas.get(tabId) !== captura) return;
-  try {
-    await chrome.storage.session.set({ [String(tabId)]: relatorioDaCaptura(captura) });
-  } catch (erro) {
-    console.warn("Não foi possível preservar o resultado da captura.", erro);
+  captura.contextos.clear();
+  if (capturas.get(tabId) === captura) {
+    try {
+      const relatorio = { ...relatorioDaCaptura(captura), fase: "concluida" };
+      await chrome.storage.session.set({ [String(tabId)]: relatorio });
+    } catch (erro) {
+      captura.avisoArmazenamento = "O navegador não conseguiu preservar este relatório na sessão. Exporte-o enquanto estiver neste painel.";
+      console.warn("Não foi possível preservar o resultado da captura.", erro);
+    }
   }
+  captura.fase = "concluida";
 }
 
 async function iniciar(tabId, rapida) {
@@ -83,10 +90,10 @@ async function iniciar(tabId, rapida) {
     totalCliques: 0,
     prints: {},
     caracteresPrint: 0,
-    tarefasPrint: [],
+    tarefasPrint: new Set(),
     erros: new Map(),
-    requisicoes: new Map(),
-    omitidos: 0,
+    contextos: new Map(),
+    principal: { execucoes: new Map(), frames: new Map(), requisicoes: new Map() },
     falha: "",
     carregou: false,
     rapida,
@@ -112,15 +119,19 @@ async function iniciar(tabId, rapida) {
     captura.conectado = true;
     captura.rota = enderecoSemConsulta(aba.url, true);
     captura.titulo = aba.title?.slice(0, 180);
-    for (const dominio of ["Runtime", "Log", "Network", "Page"]) {
-      await chrome.debugger.sendCommand(alvo, dominio + ".enable");
-    }
+    await chrome.debugger.sendCommand(alvo, "Page.enable");
     const { frameTree } = await chrome.debugger.sendCommand(alvo, "Page.getFrameTree");
+    guardarArvoreDeFrames(captura.principal, frameTree);
     const frame = frameTree.frame;
     captura.framePrincipal = frame.id;
     captura.loaderPrincipal = frame.loaderId;
     captura.rota = enderecoSemConsulta(frame.url + (frame.urlFragment ?? ""), true) || captura.rota;
     captura.rotaInicial = captura.rota;
+    captura.recebendo = true;
+    await Promise.all([
+      ...["Runtime", "Log", "Network"].map(dominio => chrome.debugger.sendCommand(alvo, dominio + ".enable")),
+      acompanharContextos(alvo, captura),
+    ]);
     try {
       await iniciarCliques(alvo, captura);
     } catch {
@@ -146,9 +157,29 @@ chrome.debugger.onEvent.addListener((alvo, metodo, dados) => {
     guardarQuadro(alvo, captura, dados);
     return;
   }
-  if (captura.fase !== "capturando" || !captura.coletando) return;
+  if (metodo === "Target.attachedToTarget") {
+    void ativarContexto(alvo, dados, captura);
+    return;
+  }
+  if (metodo === "Target.detachedFromTarget") {
+    captura.contextos.delete(dados.sessionId);
+    return;
+  }
+  if (captura.fase !== "capturando" || !captura.recebendo) return;
+  const contexto = alvo.sessionId ? captura.contextos.get(alvo.sessionId) : captura.principal;
+  if (!contexto) return;
 
-  if (metodo === "Runtime.bindingCalled" && dados.name === BINDING_CLIQUE) {
+  if (metodo === "Runtime.executionContextCreated") {
+    contexto.execucoes.set(dados.context.id, dados.context.auxData?.frameId);
+  } else if (metodo === "Runtime.executionContextDestroyed") {
+    contexto.execucoes.delete(dados.executionContextId);
+  } else if (metodo === "Runtime.executionContextsCleared") {
+    contexto.execucoes.clear();
+  } else if (metodo === "Page.frameDetached") {
+    contexto.frames.delete(dados.frameId);
+  } else if (metodo === "Page.frameNavigated" && (alvo.sessionId || dados.frame.parentId)) {
+    contexto.frames.set(dados.frame.id, enderecoSemConsulta(dados.frame.url));
+  } else if (metodo === "Runtime.bindingCalled" && !alvo.sessionId && dados.name === BINDING_CLIQUE) {
     guardarClique(captura, dados.payload);
   } else if (metodo === "Page.frameNavigated" && !dados.frame.parentId) {
     const frame = dados.frame;
@@ -165,43 +196,8 @@ chrome.debugger.onEvent.addListener((alvo, metodo, dados) => {
     }
   } else if (metodo === "Page.navigatedWithinDocument" && dados.frameId === captura.framePrincipal) {
     mudarRota(captura, dados.url, "Mudança de rota na aplicação");
-  } else if (metodo === "Network.requestWillBeSent") {
-    acompanharRequisicao(captura, dados);
-  } else if (metodo === "Runtime.exceptionThrown") {
-    const erro = dados.exceptionDetails;
-    const quadro = erro.stackTrace?.callFrames?.[0];
-    registrar(captura, "Exceção JavaScript", erro.exception?.description?.split("\n")[0] || erro.text, {
-      origem: localDoCodigo(erro) || localDoCodigo(quadro),
-      funcao: quadro?.functionName?.slice(0, 160),
-      diagnostico: "A página lançou uma exceção JavaScript. O ficheiro e a linha indicam onde ela se manifestou.",
-    });
-  } else if (metodo === "Runtime.consoleAPICalled" && ["error", "assert"].includes(dados.type)) {
-    const texto = dados.args.map(arg => arg.description ?? arg.value ?? arg.type).join(" ");
-    const quadro = dados.stackTrace?.callFrames?.[0];
-    registrar(captura, "Console", texto || "Erro sem mensagem", {
-      origem: localDoCodigo(quadro),
-      funcao: quadro?.functionName?.slice(0, 160),
-      diagnostico: "O código da página registou esta mensagem como erro. A localização indica quem escreveu no console.",
-    });
-  } else if (metodo === "Log.entryAdded" && dados.entry.level === "error" && dados.entry.source !== "network") {
-    const entrada = dados.entry;
-    registrar(captura, "Navegador", entrada.text, {
-      origem: localDoCodigo(entrada),
-      diagnostico: `O navegador registou um erro na categoria ${entrada.source}.`,
-    });
-  } else if (metodo === "Network.responseReceived" && dados.response.status >= 400) {
-    registrar(captura, dados.response.status >= 500 ? "Erro HTTP" : "Aviso HTTP", `HTTP ${dados.response.status}`, {
-      ...contextoDaRequisicao(captura, dados, dados.response.url),
-      diagnostico: diagnosticoHttp(dados.response),
-    });
-  } else if (metodo === "Network.loadingFailed" || metodo === "Network.loadingFinished") {
-    if (metodo === "Network.loadingFailed" && !dados.canceled) {
-      registrar(captura, "Falha de rede", dados.errorText || "Requisição interrompida", {
-        ...contextoDaRequisicao(captura, dados),
-        diagnostico: diagnosticoRede(dados),
-      });
-    }
-    captura.requisicoes.delete(dados.requestId);
+  } else {
+    tratarLog(captura, contexto, metodo, dados);
   }
 });
 

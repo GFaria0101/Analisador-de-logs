@@ -22,6 +22,7 @@
     <button data-status="404">Gerar HTTP 404</button>
     <button data-status="500">Gerar HTTP 500</button>
     <button id="navegacao">Mudar de rota e gerar HTTP 500</button>
+    <button id="contextos">Gerar erros no iframe e no worker</button>
     <p><a href="/teste/relatorio">Abrir outra página e gerar erros</a></p>
     <p id="resultado" aria-live="polite"></p>
   </main>
@@ -53,6 +54,16 @@
       const proximaRota = location.pathname === "/teste/relatorio" ? "/" : "/teste/relatorio";
       history.pushState(null, "", proximaRota);
       void gerarHttp(500);
+    });
+
+    document.querySelector("#contextos").addEventListener("click", () => {
+      const iframe = document.createElement("iframe");
+      iframe.hidden = true;
+      iframe.src = "/teste/iframe";
+      document.body.append(iframe);
+      const worker = new Worker("/teste/worker.js");
+      worker.addEventListener("error", () => worker.terminate(), { once: true });
+      resultado.textContent = "Erros disparados no iframe e no worker.";
     });
 
     if (location.protocol === "file:") {

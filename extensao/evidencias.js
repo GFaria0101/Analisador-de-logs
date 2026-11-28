@@ -5,6 +5,7 @@ const MAX_MARCADORES_PRINT = 6;
 const ORCAMENTO_IMAGENS_BASE64 = 4000000;
 const TEMPO_LIMITE_PRINT_MS = 3500;
 const MAX_IMAGEM_BASE64 = 300000;
+const MAX_PRINTS_PENDENTES = 8;
 const INTERVALO_CLIQUE_MS = 15000;
 
 function observarCliques() {
@@ -20,11 +21,12 @@ function observarCliques() {
     const elemento = controlo || alvo;
     const etiqueta = elemento.getAttribute("aria-label") || elemento.getAttribute("title") ||
       (controlo && !elemento.matches("input,select,textarea") ? elemento.textContent : "") || "";
+    const instante = Date.now();
     const vista = window.visualViewport;
     const ponto = evento.detail > 0 && vista ? {
       x: (evento.clientX - vista.offsetLeft) / (vista.scale === 1 ? window.innerWidth : vista.width),
       y: (evento.clientY - vista.offsetTop) / (vista.scale === 1 ? window.innerHeight : vista.height),
-      tempo: Date.now(),
+      tempo: instante,
       largura: vista.scale === 1 ? window.innerWidth : vista.width,
       altura: vista.scale === 1 ? window.innerHeight : vista.height,
       pageX: vista.pageLeft,
@@ -39,6 +41,7 @@ function observarCliques() {
       titulo: document.title.slice(0, 140),
       url: location.href,
       teclado: evento.detail === 0,
+      instante,
       ponto,
     }));
   }, { capture: true, passive: true, signal: controlador.signal });
@@ -82,7 +85,7 @@ function guardarClique(captura, payload) {
   if (!dados || typeof dados.elemento !== "string") return;
   const clique = {
     id: ++captura.totalCliques,
-    instante: Date.now(),
+    instante: Number.isFinite(dados.instante) ? dados.instante : Date.now(),
     rota: enderecoSemConsulta(dados.url, true) || captura.rota,
     titulo: dados.titulo,
     elemento: dados.elemento,
@@ -283,6 +286,11 @@ function pedirPrint(captura, erro) {
     erro.print = "limite";
     return;
   }
+  if (captura.tarefasPrint.size >= MAX_PRINTS_PENDENTES) {
+    erro.print = "indisponível";
+    erro.detalhePrint = "Várias ocorrências foram registadas ao mesmo tempo. O diagnóstico foi preservado.";
+    return;
+  }
   erro.print = "pendente";
   let timer;
   const limite = new Promise((_, rejeitar) => {
@@ -309,7 +317,10 @@ function pedirPrint(captura, erro) {
   }).catch(erroCaptura => {
     erro.print = "indisponível";
     erro.detalhePrint = String(erroCaptura.message || erroCaptura).slice(0, 250);
-  }).finally(() => clearTimeout(timer));
+  }).finally(() => {
+    clearTimeout(timer);
+    captura.tarefasPrint.delete(tarefa);
+  });
 
-  captura.tarefasPrint.push(tarefa);
+  captura.tarefasPrint.add(tarefa);
 }

@@ -10,7 +10,7 @@ li span { display: block; white-space: pre-wrap; }
 li { padding-bottom: 10px; border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
 dl { margin: 8px 0 0; font-size: .9rem; }
 dt { font-weight: 600; }
-dd { margin: 0 0 5px; }
+dd { margin: 0 0 5px; white-space: pre-wrap; }
 #exportar { margin-top: 10px; }
 figure { margin: 8px 0 0; }
 figure img { display: block; width: 100%; height: auto; }

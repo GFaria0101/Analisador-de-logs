@@ -41,20 +41,20 @@ A coleta é por arquivo exportado. Os logs internos de um site dependem do acess
 
 ## Erros ao abrir uma página no Chrome ou Edge
 
-1. Abra `chrome://extensions` no Chrome ou `edge://extensions` no Edge (versão 118 ou superior).
+1. Abra `chrome://extensions` no Chrome ou `edge://extensions` no Edge (versão 125 ou superior).
 2. Ative o modo de programador e escolha **Carregar sem compactação**. Selecione a pasta `extensao` do projeto.
 3. Abra o site que quer testar. Clique no ícone **Analisador de Logs** na barra de extensões. O painel mostra o título e o domínio da aba ativa.
 4. Clique em **Recarregar e analisar**. O navegador exibe um aviso de depuração enquanto a extensão observa os primeiros 10 segundos da abertura.
 
 A lista agrupa ocorrências repetidas e mostra exceções JavaScript, chamadas de erro do console, erros do navegador, falhas de rede e códigos HTTP. Respostas 4xx aparecem como avisos. Se as ferramentas de desenvolvimento estiverem usando a depuração da aba, feche-as e tente novamente.
 
-Os resultados concluídos ficam disponíveis ao reabrir o painel na mesma aba durante a sessão do navegador. A captura começa ao clicar no botão e cobre os eventos da aba que o navegador disponibiliza por depuração. Eventos anteriores, contextos separados (como alguns iframes e workers) e logs internos do servidor podem exigir outras fontes. Para estes últimos, use a importação de arquivos.
+Os resultados concluídos ficam disponíveis ao reabrir o painel na mesma aba durante a sessão do navegador. O modo manual acompanha os eventos que o navegador disponibiliza por depuração. Para consultar logs internos do servidor, use a importação de arquivos.
 
 ### Capturar erros durante o uso da página
 
 No painel da extensão, clique em **Iniciar captura**. Feche o painel e reproduza o problema na mesma aba. Se o erro acontece ao abrir o site, recarregue a aba após iniciar a captura e prossiga com o teste. Quando terminar, abra o painel na mesma aba e clique em **Parar captura**.
 
-A captura manual continua até você parar, fechar a aba ou o navegador encerrar a depuração. O painel agrupa repetições e guarda até 100 ocorrências distintas por captura, com um contador para as ocorrências adicionais. A opção **Recarregar e analisar** continua disponível para uma verificação rápida de 10 segundos.
+A captura manual continua até você parar, fechar a aba ou o navegador encerrar a depuração. O painel agrupa repetições e preserva as ocorrências distintas ao longo da captura. A opção **Recarregar e analisar** continua disponível para uma verificação rápida de 10 segundos.
 
 ### Página local para testar a extensão
 
@@ -79,3 +79,9 @@ Para testar essa informação, inicie a captura manual na página local e clique
 O relatório inclui os últimos 80 cliques na tela principal, com horário, elemento e rótulo quando disponível. Um erro pode mostrar o último clique observado até 15 segundos antes. Esse clique serve de pista para reprodução. Cliques dentro de iframes podem não aparecer e a extensão não regista o texto digitado nos campos.
 
 Os círculos vermelhos no print marcam até seis cliques recentes, numerados conforme o histórico. Se a rota ou a área visível mudar, o relatório pode mostrar duas imagens: a tela do clique com a marcação e a tela após o erro. Durante a captura, a extensão guarda temporariamente a última imagem da aba e a imagem do último clique para associá-las a um erro. Só as imagens associadas aparecem no relatório. Para testar uma mudança de página completa, clique em **Abrir outra página e gerar erros** na página local com a captura ativa. As imagens são reduzidas quando necessário para caber no relatório e ficam limitadas pelo espaço disponível por captura. Se o navegador recusar a imagem ou atingir o limite, o motivo aparece junto à ocorrência. A imagem inclui o conteúdo visível na aba, incluindo possíveis dados do trabalho. Reveja o ficheiro antes de partilhá-lo. O relatório é criado localmente pelo navegador.
+
+### Cobertura do Console e da rede
+
+A extensão acompanha os erros que o Chrome ou Edge disponibiliza à aba analisada. Além dos erros da página principal, inclui iframes e workers associados pelo navegador. O relatório mostra o contexto, a origem e os primeiros quadros da pilha, quando o navegador os fornece. Uma mesma falha pode aparecer como mensagem do Console e como ocorrência de rede.
+
+Erros anteriores só aparecem quando o navegador ainda os tem em memória. Eles recebem a indicação de registo anterior à captura. Os ficheiros internos do servidor e os contextos que o navegador não disponibiliza à extensão continuam a exigir outras fontes. A página de teste inclui o botão **Gerar erros no iframe e no worker**.

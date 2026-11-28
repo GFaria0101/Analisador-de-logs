@@ -45,11 +45,14 @@ function montarOcorrencia(erro, prints) {
   item.append(elemento("strong", titulo), elemento("span", erro.texto));
   const campos = [
     ["Diagnóstico", erro.diagnostico],
+    ["Contexto", [erro.contexto, erro.enderecoContexto].filter(Boolean).join(" · ")],
+    ["Registo", erro.anterior ? "Anterior à captura, recuperado do navegador" : ""],
     ["Tela no momento do erro", erro.rota],
     ["Navegação recente", descreverNavegacao(erro.navegacao)],
     ["Último clique observado", erro.clique && descreverClique(erro.clique)],
     ["Local", erro.origem],
     ["Função", erro.funcao],
+    ["Pilha JavaScript", erro.pilha],
     ["Recurso solicitado", erro.recurso],
     ["Tela que iniciou a requisição", erro.telaDaRequisicao !== erro.rota ? erro.telaDaRequisicao : ""],
     ["Horário", erro.primeiro && (erro.total > 1
@@ -78,6 +81,16 @@ function montarOcorrencia(erro, prints) {
   return item;
 }
 
+function avisosDaCaptura(captura) {
+  return [captura.avisoCliques, captura.avisoContextos, captura.avisoDominios, captura.avisoArmazenamento].filter(Boolean);
+}
+
+function listaDeOcorrencias(erros, prints) {
+  const fragmento = document.createDocumentFragment();
+  for (const erro of erros) fragmento.append(montarOcorrencia(erro, prints));
+  return fragmento;
+}
+
 function baixarRelatorio(relatorio) {
   const conteudo = document.createElement("main");
   conteudo.append(elemento("h1", "Relatório do Analisador de Logs"));
@@ -85,12 +98,12 @@ function baixarRelatorio(relatorio) {
   if (relatorio.rotaInicial) conteudo.append(elemento("p", `Tela inicial: ${relatorio.rotaInicial}`));
   if (relatorio.inicio) conteudo.append(elemento("p", `Início: ${new Date(relatorio.inicio).toLocaleString("pt-PT")}`));
   if (relatorio.falha) conteudo.append(elemento("p", relatorio.falha));
-  if (relatorio.avisoCliques) conteudo.append(elemento("p", relatorio.avisoCliques));
+  for (const aviso of avisosDaCaptura(relatorio)) conteudo.append(elemento("p", aviso));
 
   conteudo.append(elemento("h2", "Ocorrências"));
   if (relatorio.erros.length) {
     const ocorrencias = document.createElement("ol");
-    ocorrencias.append(...relatorio.erros.map(erro => montarOcorrencia(erro, relatorio.prints)));
+    ocorrencias.append(listaDeOcorrencias(relatorio.erros, relatorio.prints));
     conteudo.append(ocorrencias);
   } else {
     conteudo.append(elemento("p", "Nenhuma ocorrência registada."));
@@ -118,7 +131,7 @@ function baixarRelatorio(relatorio) {
 :root{color-scheme:light dark;font:16px/1.5 system-ui,sans-serif}
 main{max-width:65rem;margin:2rem auto;padding:0 1rem;overflow-wrap:anywhere}
 li{margin-bottom:1rem}li>span{display:block;white-space:pre-wrap}
-dt{font-weight:600}dd{margin:0 0 .4rem}
+dt{font-weight:600}dd{margin:0 0 .4rem;white-space:pre-wrap}
 figure{margin:1rem 0}img{max-width:100%;height:auto}
 </style></head><body>${conteudo.outerHTML}</body></html>`;
   const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
@@ -158,7 +171,7 @@ async function preparar() {
       parar.hidden = !ativo;
       parar.disabled = captura?.fase !== "capturando" || !captura.coletando;
       exportar.hidden = captura?.fase !== "concluida";
-      lista.replaceChildren(...(captura?.erros ?? []).map(erro => montarOcorrencia(erro, captura?.prints)));
+      lista.replaceChildren(listaDeOcorrencias(captura?.erros ?? [], captura?.prints));
       if (!captura) {
         estado.textContent = "Inicie uma captura para testar a página no seu ritmo.";
       } else if (ativo) {
@@ -172,7 +185,6 @@ async function preparar() {
             : "Captura ativa. Pode fechar o painel e usar a página.";
         }
         if (captura.totalCliques) estado.textContent += ` Cliques observados: ${captura.totalCliques}.`;
-        if (captura.avisoCliques) estado.textContent += " " + captura.avisoCliques;
         atualizacao = setTimeout(atualizar, 400);
       } else if (captura.falha) {
         estado.textContent = captura.falha;
@@ -184,6 +196,7 @@ async function preparar() {
           (!captura.rapida || captura.carregou ? "" : " A aba não concluiu o carregamento no período.") +
           (captura.omitidos ? ` Ocorrências adicionais omitidas: ${captura.omitidos}.` : "");
       }
+      if (captura) for (const aviso of avisosDaCaptura(captura)) estado.textContent += " " + aviso;
     } catch (erro) {
       estado.textContent = erro.message;
       botao.disabled = rapida.disabled = false;
