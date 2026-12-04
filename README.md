@@ -1,31 +1,33 @@
-# Analisador de Logs
+# Log Analyzer
 
-Importa logs de aplicação para SQLite e gera um resumo por nível. Requer Python 3.10 ou superior e usa a biblioteca padrão.
+**English** · [Português (Brasil)](README.pt-BR.md)
 
-A partir da pasta do projeto, rode:
+Import application logs into SQLite and summarize events by severity. The command-line tool requires Python 3.10 or later and uses the standard library.
+
+From the project directory:
 
 ```bash
 python analisador.py importar exemplos/aplicacao.log
 python analisador.py resumo --nivel ERROR
 ```
 
-Por padrão, o programa usa o arquivo `logs.sqlite3` da pasta atual. Use `--banco caminho.sqlite3` antes do subcomando para escolher outro arquivo.
+The default database is `logs.sqlite3` in the current directory. Use `--banco caminho.sqlite3` before a subcommand to select a different database.
 
-## Formato inicial
+## Input format
 
-Use um arquivo UTF-8 com um evento por linha. Cada evento tem data, nível e mensagem, com colchetes opcionais em torno do nível.
+Use a UTF-8 file with one event per line. Each event has a timestamp, a level (optionally in brackets), and a message.
 
 ```text
 2026-11-23T09:02:00Z [ERROR] Tempo limite ao consultar o catálogo
 ```
 
-Datas sem fuso são tratadas como UTC. O programa normaliza `WARN` para `WARNING`, ignora linhas vazias e guarda linhas de formato desconhecido para pesquisa.
+Timestamps without a time zone are treated as UTC. The tool normalizes `WARN` to `WARNING`, ignores blank lines, and keeps unrecognized lines searchable.
 
-A importação é feita por caminho e conteúdo do arquivo. Repetir a importação do mesmo arquivo intacto mantém os totais. Um arquivo alterado é importado como uma nova versão completa, então use arquivos de log fechados para evitar contar novamente eventos de arquivos que ainda recebem linhas.
+Imports are tracked by file path and content. Reimporting an unchanged file leaves totals unchanged. A modified file is imported as a new full version, so use closed log files to avoid counting events twice.
 
-## Pesquisa por site
+## Search by site
 
-Exporte ou copie um arquivo de log fechado do servidor ou da plataforma de hospedagem. Depois, importe-o com o nome do site:
+Export or copy a closed log file from the server or hosting platform. Import it under the site name:
 
 ```bash
 python analisador.py importar "/caminho/site.log" --site "Portal"
@@ -33,55 +35,51 @@ python analisador.py pesquisar --site "Portal"
 python analisador.py pesquisar --site "Portal" --todos --texto "pagamento"
 ```
 
-A pesquisa prioriza eventos críticos e erros, seguidos de possíveis erros encontrados por palavras-chave. Ela mostra a origem e o número da linha de cada resultado. Sem `--site`, pesquisa todas as importações. Use `--limite` para mudar o máximo de 30 resultados.
+Results prioritize critical events and errors, then possible errors identified through keywords. Each result includes its source and line number. Omit `--site` to search every import. Use `--limite` to change the default maximum of 30 results.
 
-Além do formato inicial, o programa lê logs de acesso no formato comum de Nginx/Apache (HTTP 5xx como erro e 4xx como aviso) e JSON com um objeto por linha e campos reconhecidos de nível ou status. Cada linha de texto UTF-8 de um formato desconhecido fica pesquisável com `--todos`. Palavras como “erro” e “exception” nessas linhas geram uma classificação de possível erro. Linhas sem data reconhecida aparecem como “sem data”.
+The tool also accepts common Nginx/Apache access logs (HTTP 5xx as errors and 4xx as warnings) and newline-delimited JSON with recognized level or status fields. Unknown UTF-8 lines remain searchable with `--todos`; terms such as “erro” and “exception” classify them as possible errors. Lines with no recognized timestamp are marked “sem data”.
 
-A coleta é por arquivo exportado. Os logs internos de um site dependem do acesso à hospedagem ou ao servidor, e os erros do navegador precisam de uma exportação ou da instrumentação do site. Em bancos antigos, linhas descartadas pela primeira versão só podem ser recuperadas importando os arquivos originais em um banco novo.
+Collection is file-based. Server-side logs require access to the hosting platform or server. Browser errors require an export or instrumentation. If an older version discarded lines, recover them by importing the original files into a new database.
 
-## Erros ao abrir uma página no Chrome ou Edge
+## Capture page errors in Chrome or Edge
 
-1. Abra `chrome://extensions` no Chrome ou `edge://extensions` no Edge (versão 125 ou superior).
-2. Ative o modo de programador e escolha **Carregar sem compactação**. Selecione a pasta `extensao` do projeto.
-3. Abra o site que quer testar. Clique no ícone **Analisador de Logs** na barra de extensões. O painel mostra o título e o domínio da aba ativa.
-4. Clique em **Recarregar e analisar**. O navegador exibe um aviso de depuração enquanto a extensão observa os primeiros 10 segundos da abertura.
+1. Open `chrome://extensions` or `edge://extensions` (version 125 or later).
+2. Enable **Developer mode**, choose **Load unpacked**, and select `extensao`.
+3. Open the site and click **Analisador de Logs** in the extensions toolbar. The panel shows the active tab's title and domain.
+4. Click **Recarregar e analisar** (Reload and analyze). The browser displays a debugging notice while the extension watches the first 10 seconds.
 
-A lista agrupa ocorrências repetidas e mostra exceções JavaScript, chamadas de erro do console, erros do navegador, falhas de rede e códigos HTTP. Respostas 4xx aparecem como avisos. Se as ferramentas de desenvolvimento estiverem usando a depuração da aba, feche-as e tente novamente.
+The panel groups repeated events. It reports JavaScript exceptions, console errors, browser errors, failed requests, and HTTP codes. HTTP 4xx responses are warnings. If developer tools are already debugging the tab, close them and retry. Results remain available when reopening the panel in the same tab during the browser session. For server-side logs, use file import.
 
-Os resultados concluídos ficam disponíveis ao reabrir o painel na mesma aba durante a sessão do navegador. O modo manual acompanha os eventos que o navegador disponibiliza por depuração. Para consultar logs internos do servidor, use a importação de arquivos.
+### Capture while using a page
 
-### Capturar erros durante o uso da página
+Click **Iniciar captura** (Start capture), close the panel, and reproduce the issue in the same tab. Reload the tab if the problem occurs on page load. When done, reopen the panel and select **Parar captura** (Stop capture). Capture continues until you stop it, close the tab, or the browser ends debugging. Repeated events are grouped, and distinct events are kept.
 
-No painel da extensão, clique em **Iniciar captura**. Feche o painel e reproduza o problema na mesma aba. Se o erro acontece ao abrir o site, recarregue a aba após iniciar a captura e prossiga com o teste. Quando terminar, abra o painel na mesma aba e clique em **Parar captura**.
+### Local test page
 
-A captura manual continua até você parar, fechar a aba ou o navegador encerrar a depuração. O painel agrupa repetições e preserva as ocorrências distintas ao longo da captura. A opção **Recarregar e analisar** continua disponível para uma verificação rápida de 10 segundos.
+On Windows, extract the ZIP and run `Iniciar-teste-Windows.cmd` with Python 3 installed. If the default browser does not have the extension, copy the URL from the terminal to the right browser. On other systems, run `python exemplos/testar_extensao.py` from the project directory and open <http://127.0.0.1:8765/> in the browser with the extension.
 
-### Página local para testar a extensão
+Use **Recarregar e analisar** for page-load errors or **Iniciar captura** to test the buttons. Expect console errors, JavaScript exceptions, HTTP 500 errors, and HTTP 404 warnings. Stop the local server with Ctrl+C.
 
-No Windows, extraia o ZIP e execute `Iniciar-teste-Windows.cmd` para iniciar o servidor e abrir o navegador padrão. É preciso ter Python 3 instalado. Se o navegador padrão for diferente do que tem a extensão, copie o endereço mostrado no terminal para o Chrome ou Edge correto. Em outros sistemas, na pasta do projeto, rode `python exemplos/testar_extensao.py` e abra <http://127.0.0.1:8765/> no navegador em que a extensão está instalada. Se estiver testando no seu computador, execute o comando nesse computador.
+### Interpret the results
 
-Use **Recarregar e analisar** para capturar os erros da abertura ou **Iniciar captura** para testar os botões. O painel deve mostrar **Console**, **Exceção JavaScript**, **Erro HTTP** (500) e **Aviso HTTP** (404). Encerre o servidor com Ctrl+C no terminal.
+Each event includes its time, active route, and, when available, the function, file, line, and column. For network and HTTP errors, the panel includes the request method, URL, and resource type when the browser provides them. It also shows the original route when the request started on another screen.
 
-### Como interpretar o diagnóstico
+If an event occurs within five seconds of an observed navigation, the panel shows that navigation and elapsed time. Visual changes without a route change may go undetected. A 5xx response identifies the class of failure reported by a service or intermediary; look up the timestamp and endpoint in server logs for the underlying cause.
 
-Cada ocorrência mostra o horário, a rota ativa e, quando disponível, a função e o ficheiro com linha e coluna. Para erros HTTP e de rede, o painel mostra a requisição, incluindo método, endereço e tipo de recurso quando o navegador os fornece. Se a requisição começou em outra tela, a rota inicial também aparece.
+On the test page, start manual capture and click **Mudar de rota e gerar HTTP 500**. The panel should show the new route, recent navigation, and the request `GET /teste/http-500`.
 
-Quando a ocorrência é registada até cinco segundos após uma navegação observada, o painel mostra o percurso e o tempo decorrido. Essa proximidade ajuda a reproduzir o incidente. Mudanças visuais sem alteração de rota podem passar despercebidas. Uma resposta 5xx indica o tipo de falha relatada pelo serviço, gateway ou intermediário. Para descobrir a causa interna, use o horário e o endpoint para procurar o evento correspondente nos logs do serviço.
+### Export a report with clicks and screenshots
 
-Para testar essa informação, inicie a captura manual na página local e clique em **Mudar de rota e gerar HTTP 500**. O painel deve mostrar a nova rota, a navegação recente e a requisição `GET /teste/http-500`.
+1. Start manual capture and reproduce the issue in the same tab.
+2. When an error or HTTP warning is recorded, the analyzer automatically requests a screenshot of the visible area. Identical grouped events share the first screenshot.
+3. Stop capture and select **Exportar relatório HTML** (Export HTML report) to save a report that opens offline.
 
-### Exportar relatório com cliques e imagens
+Reports include the last 80 main-page clicks with timestamps, elements, and labels when available. An event may include the last observed click up to 15 seconds earlier as a reproduction clue. Clicks in iframes may be absent, and the extension does not record text typed into fields.
 
-1. Inicie a captura manual e reproduza a falha na mesma aba.
-2. Ao registar uma ocorrência de erro ou aviso HTTP, o analisador pede automaticamente uma imagem da área visível. Ocorrências idênticas agrupadas partilham a imagem da primeira ocorrência.
-3. Pare a captura para ver as imagens no painel. Clique em **Exportar relatório HTML** para guardar o diagnóstico e as imagens num ficheiro que abre offline.
+Numbered red circles mark up to six recent clicks. When the route or visible area changes, the report can include both the marked click screenshot and the screenshot after the error. The extension stores the last tab screenshot temporarily during capture and exports only images associated with events. Screenshots are reduced when needed and subject to per-capture limits. If the browser declines a screenshot or a limit is reached, the panel shows why. To try full navigation, click **Abrir outra página e gerar erros** on the test page while capture is active. Screenshots may contain sensitive information visible in the tab. Review the report before sharing. The browser generates the report locally.
 
-O relatório inclui os últimos 80 cliques na tela principal, com horário, elemento e rótulo quando disponível. Um erro pode mostrar o último clique observado até 15 segundos antes. Esse clique serve de pista para reprodução. Cliques dentro de iframes podem não aparecer e a extensão não regista o texto digitado nos campos.
+### Console and network coverage
 
-Os círculos vermelhos no print marcam até seis cliques recentes, numerados conforme o histórico. Se a rota ou a área visível mudar, o relatório pode mostrar duas imagens: a tela do clique com a marcação e a tela após o erro. Durante a captura, a extensão guarda temporariamente a última imagem da aba e a imagem do último clique para associá-las a um erro. Só as imagens associadas aparecem no relatório. Para testar uma mudança de página completa, clique em **Abrir outra página e gerar erros** na página local com a captura ativa. As imagens são reduzidas quando necessário para caber no relatório e ficam limitadas pelo espaço disponível por captura. Se o navegador recusar a imagem ou atingir o limite, o motivo aparece junto à ocorrência. A imagem inclui o conteúdo visível na aba, incluindo possíveis dados do trabalho. Reveja o ficheiro antes de partilhá-lo. O relatório é criado localmente pelo navegador.
+The extension captures errors the browser exposes to the analyzed tab, including associated iframes and workers. Reports show context, source, and available stack frames. A single failure can appear in both Console and network results.
 
-### Cobertura do Console e da rede
-
-A extensão acompanha os erros que o Chrome ou Edge disponibiliza à aba analisada. Além dos erros da página principal, inclui iframes e workers associados pelo navegador. O relatório mostra o contexto, a origem e os primeiros quadros da pilha, quando o navegador os fornece. Uma mesma falha pode aparecer como mensagem do Console e como ocorrência de rede.
-
-Erros anteriores só aparecem quando o navegador ainda os tem em memória. Eles recebem a indicação de registo anterior à captura. Os ficheiros internos do servidor e os contextos que o navegador não disponibiliza à extensão continuam a exigir outras fontes. A página de teste inclui o botão **Gerar erros no iframe e no worker**.
+Earlier events appear only if the browser still retains them and are labeled as preceding the capture. Server log files and browser contexts not exposed to the extension still require other sources. Use **Gerar erros no iframe e no worker** on the test page to exercise iframe and worker reporting.
