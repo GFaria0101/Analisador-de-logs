@@ -60,6 +60,15 @@ def data_utc(valor):
         return ""
 
 
+def limite_utc(valor):
+    data = data_utc(valor)
+    if not data:
+        raise argparse.ArgumentTypeError(
+            "use uma data ou data e hora em ISO 8601, por exemplo 2026-12-05T14:00:00Z"
+        )
+    return data
+
+
 def interpretar(linha):
     evento = LINHA.fullmatch(linha.strip())
     if evento and (data := data_utc(evento["data"])):
@@ -152,7 +161,7 @@ def resumir(banco, nivel):
             print(f"{data} {ascii(mensagem) if not mensagem.isprintable() else mensagem}")
 
 
-def pesquisar(banco, site, termo, todos, limite):
+def pesquisar(banco, site, termo, todos, limite, desde=None, ate=None):
     resultados = banco.execute(
         """
         SELECT e.data_utc, e.nivel, i.origem, e.linha, e.mensagem
@@ -162,12 +171,17 @@ def pesquisar(banco, site, termo, todos, limite):
               SELECT 1 FROM sites s WHERE s.importacao_id = i.id AND s.site = ?
           ))
           AND (? IS NULL OR instr(casefold(e.mensagem), ?) > 0)
+          AND (? IS NULL OR e.data_utc >= ?)
+          AND (? IS NULL OR (e.data_utc <> '' AND e.data_utc < ?))
         ORDER BY CASE e.nivel WHEN 'CRITICAL' THEN 0 WHEN 'ERROR' THEN 1
                               WHEN 'POSSIVEL_ERRO' THEN 2 ELSE 3 END,
                  e.data_utc DESC, i.id DESC, e.linha DESC
         LIMIT ?
         """,
-        (todos, site, site, termo, termo.casefold() if termo else termo, limite),
+        (
+            todos, site, site, termo, termo.casefold() if termo else termo,
+            desde, desde, ate, ate, limite,
+        ),
     ).fetchall()
     for data, nivel, origem, linha, mensagem in resultados:
         print(f"{data or 'sem data'} {nivel} {origem!r}:{linha} "
@@ -188,13 +202,18 @@ def main():
     consulta.add_argument("--texto", help="Buscar pelas palavras na mensagem")
     consulta.add_argument("--todos", action="store_true", help="Incluir todos os níveis")
     consulta.add_argument("--limite", type=int, default=30)
+    consulta.add_argument("--desde", type=limite_utc, help="Início inclusivo em ISO 8601 (UTC sem fuso)")
+    consulta.add_argument("--ate", type=limite_utc, help="Fim exclusivo em ISO 8601 (UTC sem fuso)")
 
     resumo = comandos.add_parser("resumo", help="Contar eventos por nível")
     resumo.add_argument("--nivel", type=str.upper, choices=("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"))
     args = cli.parse_args()
 
-    if args.comando == "pesquisar" and args.limite < 1:
-        consulta.error("--limite deve ser maior que zero")
+    if args.comando == "pesquisar":
+        if args.limite < 1:
+            consulta.error("--limite deve ser maior que zero")
+        if args.desde and args.ate and args.desde >= args.ate:
+            consulta.error("--desde deve ser anterior a --ate")
 
     try:
         with closing(sqlite3.connect(args.banco)) as banco:
@@ -204,7 +223,7 @@ def main():
                 importar(banco, args.arquivo, args.site)
             elif args.comando == "pesquisar":
                 banco.create_function("casefold", 1, str.casefold)
-                pesquisar(banco, args.site, args.texto, args.todos, args.limite)
+                pesquisar(banco, args.site, args.texto, args.todos, args.limite, args.desde, args.ate)
             else:
                 resumir(banco, args.nivel)
     except (OSError, UnicodeError, sqlite3.Error) as erro:

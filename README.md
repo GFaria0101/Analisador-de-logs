@@ -41,6 +41,16 @@ The tool also accepts common Nginx/Apache access logs (HTTP 5xx as errors and 4x
 
 Collection is file-based. Server-side logs require access to the hosting platform or server. Browser errors require an export or instrumentation. If an older version discarded lines, recover them by importing the original files into a new database.
 
+## Search by time range
+
+Use the start and end of an incident to narrow the results. Both limits are optional and can be combined with site, text, and severity filters:
+
+```bash
+python analisador.py pesquisar --site "Portal" --desde 2026-12-05T14:00:00Z --ate 2026-12-05T14:30:00Z
+```
+
+`--desde` includes the start; `--ate` excludes the end. Use ISO 8601 dates or timestamps. Dates alone start at midnight, and timestamps with no offset use UTC. Events with no recognized timestamp are excluded when a time filter is active. Without a time filter they remain searchable.
+
 ## Capture page errors in Chrome or Edge
 
 1. Open `chrome://extensions` or `edge://extensions` (version 125 or later).

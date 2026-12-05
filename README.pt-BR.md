@@ -41,6 +41,16 @@ Além do formato inicial, o programa lê logs de acesso no formato comum de Ngin
 
 A coleta é por arquivo exportado. Os logs internos de um site dependem do acesso à hospedagem ou ao servidor, e os erros do navegador precisam de uma exportação ou da instrumentação do site. Em bancos antigos, linhas descartadas pela primeira versão só podem ser recuperadas importando os arquivos originais em um banco novo.
 
+## Pesquisar por período
+
+Use o horário de início e fim de um incidente para restringir os resultados. Os dois limites são opcionais e podem ser combinados com os filtros de site, texto e nível:
+
+```bash
+python analisador.py pesquisar --site "Portal" --desde 2026-12-05T14:00:00Z --ate 2026-12-05T14:30:00Z
+```
+
+`--desde` inclui o início e `--ate` exclui o fim. Use datas ou horários ISO 8601. Uma data sem horário começa à meia-noite, e horários sem fuso usam UTC. Eventos sem data reconhecida ficam fora da busca quando há um filtro de período. Sem esse filtro, continuam pesquisáveis.
+
 ## Erros ao abrir uma página no Chrome ou Edge
 
 1. Abra `chrome://extensions` no Chrome ou `edge://extensions` no Edge (versão 125 ou superior).
