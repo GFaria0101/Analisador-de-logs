@@ -7,10 +7,3 @@ button { padding: 8px 12px; font: inherit; font-weight: 600; }
 ol { padding-left: 24px; max-height: 330px; overflow: auto; }
 li { margin-bottom: 10px; }
 li span { display: block; white-space: pre-wrap; }
-li { padding-bottom: 10px; border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
-dl { margin: 8px 0 0; font-size: .9rem; }
-dt { font-weight: 600; }
-dd { margin: 0 0 5px; }
-#opcao-print { display: block; margin-top: 10px; }
-#opcao-print[hidden] { display: none; }
-#exportar { margin-top: 10px; }
