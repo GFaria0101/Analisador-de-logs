@@ -1,24 +1,21 @@
+importScripts("diagnostico.js");
+
 const capturas = new Map();
 const DURACAO_MS = 10000;
 const MAX_ERROS = 100;
 
-function enderecoSemConsulta(valor) {
-  try {
-    const url = new URL(valor);
-    return ["http:", "https:"].includes(url.protocol) ? url.origin + url.pathname : "";
-  } catch {
-    return "";
-  }
-}
-
-function registrar(captura, tipo, mensagem, origem = "") {
+function registrar(captura, tipo, mensagem, detalhes) {
+  const instante = Date.now();
   const texto = String(mensagem).slice(0, 1600);
-  const chave = JSON.stringify([tipo, texto, origem]);
+  const { rota, navegacao } = contextoDaRota(captura, instante);
+  const transicao = navegacao && [navegacao.tipo, navegacao.de, navegacao.para, navegacao.instante];
+  const chave = JSON.stringify([tipo, texto, detalhes, rota, transicao]);
   const existente = captura.erros.get(chave);
   if (existente) {
     existente.total++;
+    existente.ultimo = instante;
   } else if (captura.erros.size < MAX_ERROS) {
-    captura.erros.set(chave, { tipo, texto, origem, total: 1 });
+    captura.erros.set(chave, { tipo, texto, rota, navegacao, primeiro: instante, ultimo: instante, total: 1, ...detalhes });
   } else {
     captura.omitidos++;
   }
@@ -59,6 +56,7 @@ async function iniciar(tabId, rapida) {
   const captura = {
     fase: "capturando",
     erros: new Map(),
+    requisicoes: new Map(),
     omitidos: 0,
     falha: "",
     carregou: false,
@@ -83,12 +81,19 @@ async function iniciar(tabId, rapida) {
       throw new Error(`O navegador recusou a depuração desta aba. Detalhe: ${detalhe}`);
     }
     captura.conectado = true;
-    for (const dominio of ["Runtime", "Log", "Network"]) {
+    captura.rota = enderecoSemConsulta(aba.url, true);
+    for (const dominio of ["Runtime", "Log", "Network", "Page"]) {
       await chrome.debugger.sendCommand(alvo, dominio + ".enable");
     }
+    const { frameTree } = await chrome.debugger.sendCommand(alvo, "Page.getFrameTree");
+    const frame = frameTree.frame;
+    captura.framePrincipal = frame.id;
+    captura.loaderPrincipal = frame.loaderId;
+    captura.rota = enderecoSemConsulta(frame.url + (frame.urlFragment ?? ""), true) || captura.rota;
     if (captura.fase !== "capturando") return;
     captura.coletando = true;
     if (rapida) {
+      mudarRota(captura, aba.url, "Recarregamento da página", true);
       captura.timer = setTimeout(() => void encerrar(tabId, captura), DURACAO_MS);
       await chrome.tabs.reload(tabId);
     }
@@ -101,24 +106,58 @@ chrome.debugger.onEvent.addListener((alvo, metodo, dados) => {
   const captura = capturas.get(alvo.tabId);
   if (captura?.fase !== "capturando" || !captura.coletando) return;
 
-  if (metodo === "Runtime.exceptionThrown") {
+  if (metodo === "Page.frameNavigated" && !dados.frame.parentId) {
+    const frame = dados.frame;
+    captura.framePrincipal = frame.id;
+    const url = frame.url + (frame.urlFragment ?? "");
+    const mesmaRota = enderecoSemConsulta(url, true) === captura.rota;
+    const novoDocumento = frame.loaderId !== captura.loaderPrincipal;
+    const recargaRapidaEmCurso = captura.rapida && !captura.carregou;
+    captura.loaderPrincipal = frame.loaderId;
+    if (!mesmaRota) {
+      mudarRota(captura, url, "Carregamento de página");
+    } else if (novoDocumento && !recargaRapidaEmCurso) {
+      mudarRota(captura, url, "Novo carregamento da mesma rota", true);
+    }
+  } else if (metodo === "Page.navigatedWithinDocument" && dados.frameId === captura.framePrincipal) {
+    mudarRota(captura, dados.url, "Mudança de rota na aplicação");
+  } else if (metodo === "Network.requestWillBeSent") {
+    acompanharRequisicao(captura, dados);
+  } else if (metodo === "Runtime.exceptionThrown") {
     const erro = dados.exceptionDetails;
-    const url = enderecoSemConsulta(erro.url);
-    registrar(captura, "Exceção JavaScript", erro.exception?.description || erro.text,
-      url ? `${url}:${erro.lineNumber + 1}` : "");
+    const quadro = erro.stackTrace?.callFrames?.[0];
+    registrar(captura, "Exceção JavaScript", erro.exception?.description?.split("\n")[0] || erro.text, {
+      origem: localDoCodigo(erro) || localDoCodigo(quadro),
+      funcao: quadro?.functionName?.slice(0, 160),
+      diagnostico: "A página lançou uma exceção JavaScript. O ficheiro e a linha indicam onde ela se manifestou.",
+    });
   } else if (metodo === "Runtime.consoleAPICalled" && ["error", "assert"].includes(dados.type)) {
     const texto = dados.args.map(arg => arg.description ?? arg.value ?? arg.type).join(" ");
     const quadro = dados.stackTrace?.callFrames?.[0];
-    const url = enderecoSemConsulta(quadro?.url);
-    registrar(captura, "Console", texto || "Erro sem mensagem",
-      url ? `${url}:${quadro.lineNumber + 1}` : "");
+    registrar(captura, "Console", texto || "Erro sem mensagem", {
+      origem: localDoCodigo(quadro),
+      funcao: quadro?.functionName?.slice(0, 160),
+      diagnostico: "O código da página registou esta mensagem como erro. A localização indica quem escreveu no console.",
+    });
   } else if (metodo === "Log.entryAdded" && dados.entry.level === "error" && dados.entry.source !== "network") {
-    registrar(captura, "Navegador", dados.entry.text, enderecoSemConsulta(dados.entry.url));
+    const entrada = dados.entry;
+    registrar(captura, "Navegador", entrada.text, {
+      origem: localDoCodigo(entrada),
+      diagnostico: `O navegador registou um erro na categoria ${entrada.source}.`,
+    });
   } else if (metodo === "Network.responseReceived" && dados.response.status >= 400) {
-    registrar(captura, dados.response.status >= 500 ? "Erro HTTP" : "Aviso HTTP",
-      `HTTP ${dados.response.status} · ${dados.type}`, enderecoSemConsulta(dados.response.url));
-  } else if (metodo === "Network.loadingFailed" && !dados.canceled) {
-    registrar(captura, "Falha de rede", `${dados.errorText} · ${dados.type}`);
+    registrar(captura, dados.response.status >= 500 ? "Erro HTTP" : "Aviso HTTP", `HTTP ${dados.response.status}`, {
+      ...contextoDaRequisicao(captura, dados, dados.response.url),
+      diagnostico: diagnosticoHttp(dados.response),
+    });
+  } else if (metodo === "Network.loadingFailed" || metodo === "Network.loadingFinished") {
+    if (metodo === "Network.loadingFailed" && !dados.canceled) {
+      registrar(captura, "Falha de rede", dados.errorText || "Requisição interrompida", {
+        ...contextoDaRequisicao(captura, dados),
+        diagnostico: diagnosticoRede(dados),
+      });
+    }
+    captura.requisicoes.delete(dados.requestId);
   }
 });
 

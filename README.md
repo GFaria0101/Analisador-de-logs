@@ -58,6 +58,14 @@ A captura manual continua até você parar, fechar a aba ou o navegador encerrar
 
 ### Página local para testar a extensão
 
-Na pasta do projeto, rode `python exemplos/testar_extensao.py` e abra <http://127.0.0.1:8765/> no navegador em que a extensão está instalada. Se estiver testando no seu computador, execute o comando nesse computador.
+No Windows, extraia o ZIP e execute `Iniciar-teste-Windows.cmd` para iniciar o servidor e abrir o navegador padrão. É preciso ter Python 3 instalado. Se o navegador padrão for diferente do que tem a extensão, copie o endereço mostrado no terminal para o Chrome ou Edge correto. Em outros sistemas, na pasta do projeto, rode `python exemplos/testar_extensao.py` e abra <http://127.0.0.1:8765/> no navegador em que a extensão está instalada. Se estiver testando no seu computador, execute o comando nesse computador.
 
 Use **Recarregar e analisar** para capturar os erros da abertura ou **Iniciar captura** para testar os botões. O painel deve mostrar **Console**, **Exceção JavaScript**, **Erro HTTP** (500) e **Aviso HTTP** (404). Encerre o servidor com Ctrl+C no terminal.
+
+### Como interpretar o diagnóstico
+
+Cada ocorrência mostra o horário, a rota ativa e, quando disponível, a função e o ficheiro com linha e coluna. Para erros HTTP e de rede, o painel mostra a requisição, incluindo método, endereço e tipo de recurso quando o navegador os fornece. Se a requisição começou em outra tela, a rota inicial também aparece.
+
+Quando a ocorrência é registada até cinco segundos após uma navegação observada, o painel mostra o percurso e o tempo decorrido. Essa proximidade ajuda a reproduzir o incidente. Mudanças visuais sem alteração de rota podem passar despercebidas. Uma resposta 5xx indica o tipo de falha relatada pelo serviço, gateway ou intermediário. Para descobrir a causa interna, use o horário e o endpoint para procurar o evento correspondente nos logs do serviço.
+
+Para testar essa informação, inicie a captura manual na página local e clique em **Mudar de rota e gerar HTTP 500**. O painel deve mostrar a nova rota, a navegação recente e a requisição `GET /teste/http-500`.

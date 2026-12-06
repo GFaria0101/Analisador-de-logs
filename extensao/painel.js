@@ -5,14 +5,47 @@ const parar = document.querySelector("#parar");
 const estado = document.querySelector("#estado");
 const lista = document.querySelector("#resultados");
 
+const hora = new Intl.DateTimeFormat("pt-PT", {
+  hour: "2-digit", minute: "2-digit", second: "2-digit",
+});
+
+function descreverNavegacao(navegacao) {
+  if (!navegacao) return "";
+  const segundos = (navegacao.intervalo / 1000).toLocaleString("pt-PT", { maximumFractionDigits: 1 });
+  const percurso = navegacao.de && navegacao.de !== navegacao.para
+    ? `${navegacao.de} → ${navegacao.para}` : navegacao.para;
+  return `${navegacao.tipo} há ${segundos} s · ${percurso}`;
+}
+
 function preencher(erros) {
   lista.replaceChildren(...erros.map(erro => {
     const item = document.createElement("li");
     const titulo = document.createElement("strong");
     titulo.textContent = erro.total > 1 ? `${erro.tipo} (${erro.total}×)` : erro.tipo;
     const detalhe = document.createElement("span");
-    detalhe.textContent = erro.origem ? `${erro.texto}\n${erro.origem}` : erro.texto;
+    detalhe.textContent = erro.texto;
     item.append(titulo, detalhe);
+    const campos = [
+      ["Diagnóstico", erro.diagnostico],
+      ["Tela no momento do erro", erro.rota],
+      ["Navegação recente", descreverNavegacao(erro.navegacao)],
+      ["Local", erro.origem],
+      ["Função", erro.funcao],
+      ["Recurso solicitado", erro.recurso],
+      ["Tela que iniciou a requisição", erro.telaDaRequisicao !== erro.rota ? erro.telaDaRequisicao : ""],
+      ["Horário", erro.primeiro && (erro.total > 1
+        ? `${hora.format(erro.primeiro)}–${hora.format(erro.ultimo)}` : hora.format(erro.primeiro))],
+    ];
+    const contexto = document.createElement("dl");
+    for (const [rotulo, valor] of campos) {
+      if (!valor) continue;
+      const nome = document.createElement("dt");
+      const descricao = document.createElement("dd");
+      nome.textContent = rotulo;
+      descricao.textContent = valor;
+      contexto.append(nome, descricao);
+    }
+    item.append(contexto);
     return item;
   }));
 }
