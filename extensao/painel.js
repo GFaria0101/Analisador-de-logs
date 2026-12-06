@@ -19,7 +19,15 @@ function preencher(erros) {
 
 async function preparar() {
   const [aba] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!aba?.url || !/^https?:\/\//.test(aba.url)) {
+  if (!aba?.url) {
+    estado.textContent = "O navegador não disponibilizou o endereço da aba. Abra um site HTTP ou HTTPS e confira se a extensão tem acesso ao site.";
+    return;
+  }
+  if (aba.url.startsWith("file:")) {
+    estado.textContent = "Esta aba mostra um ficheiro local. Para testar, inicie o servidor e abra http://127.0.0.1:8765/.";
+    return;
+  }
+  if (!/^https?:\/\//.test(aba.url)) {
     estado.textContent = "Abra uma página HTTP ou HTTPS para analisar.";
     return;
   }
