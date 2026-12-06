@@ -4,6 +4,8 @@
 
 Import application logs into SQLite and summarize events by severity. The command-line tool requires Python 3.10 or later and uses the standard library.
 
+Run `python analisador.py --version` to identify your copy without opening a database. From release `v1.4.1` onward, this number matches the browser extension version and the [GitHub release](https://github.com/GFaria0101/Analisador-de-logs/releases) (without the `v` prefix).
+
 From the project directory:
 
 ```bash

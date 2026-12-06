@@ -10,6 +10,8 @@ import re
 import sqlite3
 
 
+VERSAO = "1.4.1"
+
 LINHA = re.compile(
     r"(?P<data>\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}"
     r"(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})?)\s+"
@@ -192,6 +194,8 @@ def pesquisar(banco, site, termo, todos, limite, desde=None, ate=None):
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--version", action="version", version=VERSAO,
+                     help="Mostrar a versão e sair")
     cli.add_argument("--banco", type=Path, default=Path("logs.sqlite3"))
     comandos = cli.add_subparsers(dest="comando", required=True)
     entrada = comandos.add_parser("importar", help="Importar um arquivo UTF-8")

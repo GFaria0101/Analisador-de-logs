@@ -4,6 +4,8 @@
 
 Importa logs de aplicação para SQLite e gera um resumo por nível. Requer Python 3.10 ou superior e usa a biblioteca padrão.
 
+Use `python analisador.py --version` para identificar sua cópia sem abrir o banco. A partir da release `v1.4.1`, esse número coincide com a versão da extensão e com a [release no GitHub](https://github.com/GFaria0101/Analisador-de-logs/releases) (sem o prefixo `v`).
+
 A partir da pasta do projeto, rode:
 
 ```bash
