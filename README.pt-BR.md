@@ -23,7 +23,7 @@ Use um arquivo UTF-8 com um evento por linha. Cada evento tem data, nível e men
 2026-11-23T09:02:00Z [ERROR] Tempo limite ao consultar o catálogo
 ```
 
-Datas sem fuso são tratadas como UTC. O programa normaliza `WARN` para `WARNING`, ignora linhas vazias e guarda linhas de formato desconhecido para pesquisa.
+Horários aceitam até nove dígitos na fração de segundo. O banco e os filtros de período usam precisão de microssegundos: os dígitos depois do sexto são descartados. Datas sem fuso são tratadas como UTC. O programa normaliza `WARN` para `WARNING`, ignora linhas vazias e guarda linhas de formato desconhecido para pesquisa.
 
 A importação é feita por caminho e conteúdo do arquivo. Repetir a importação do mesmo arquivo intacto mantém os totais. Um arquivo alterado é importado como uma nova versão completa, então use arquivos de log fechados para evitar contar novamente eventos de arquivos que ainda recebem linhas.
 

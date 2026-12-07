@@ -10,14 +10,17 @@ import re
 import sqlite3
 
 
-VERSAO = "1.4.1"
+VERSAO = "1.4.2"
 
 LINHA = re.compile(
     r"(?P<data>\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}"
-    r"(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})?)\s+"
+    r"(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})?)\s+"
     r"(?P<colchete>\[)?(?P<nivel>DEBUG|INFO|WARNING|WARN|ERROR|ERR|CRITICAL|FATAL)(?(colchete)\])\s+"
     r"(?P<mensagem>\S.*)"
 )
+
+# Python 3.10 aceita frações de três ou seis dígitos em fromisoformat.
+FRACAO_ISO = re.compile(r"([T ]\d{2}:\d{2}:\d{2}\.)([0-9]{1,9})(?=Z|[+-]|$)")
 
 ACESSO = re.compile(
     r'^.+? \[(?P<data>[^\]]+)\] "[^"]*" (?P<status>[1-5][0-9]{2}) '
@@ -54,6 +57,9 @@ CREATE TABLE IF NOT EXISTS eventos (
 
 def data_utc(valor):
     try:
+        valor = FRACAO_ISO.sub(
+            lambda m: m[1] + m[2][:6].ljust(6, "0"), valor, count=1
+        )
         data = datetime.fromisoformat(valor.replace("Z", "+00:00"))
         if data.tzinfo is None:
             data = data.replace(tzinfo=timezone.utc)

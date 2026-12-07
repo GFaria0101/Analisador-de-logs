@@ -23,7 +23,7 @@ Use a UTF-8 file with one event per line. Each event has a timestamp, a level (o
 2026-11-23T09:02:00Z [ERROR] Tempo limite ao consultar o catálogo
 ```
 
-Timestamps without a time zone are treated as UTC. The tool normalizes `WARN` to `WARNING`, ignores blank lines, and keeps unrecognized lines searchable.
+Timestamps accept up to nine fractional digits. The database and time filters use microsecond precision, dropping digits after the sixth. Timestamps without a time zone are treated as UTC. The tool normalizes `WARN` to `WARNING`, ignores blank lines, and keeps unrecognized lines searchable.
 
 Imports are tracked by file path and content. Reimporting an unchanged file leaves totals unchanged. A modified file is imported as a new full version, so use closed log files to avoid counting events twice.
 

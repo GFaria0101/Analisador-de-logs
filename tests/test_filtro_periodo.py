@@ -79,3 +79,32 @@ class FiltroPeriodoTest(unittest.TestCase):
                 intervalo = self.cli("pesquisar", "--desde", inicio, "--ate", fim)
                 self.assertEqual(intervalo.returncode, 2)
                 self.assertIn("--desde deve ser anterior a --ate", intervalo.stderr)
+
+    def test_fracoes_de_ate_nove_digitos_em_utc_e_com_fuso(self):
+        arquivo = self.arquivo.with_name("fracoes.log")
+        arquivo.write_text(
+            "2026-12-05T14:12:00.123456789Z ERROR nove dígitos em UTC\n"
+            "2026-12-05T15:12:00.7+01:00 WARN um dígito com fuso\n"
+            "2026-12-05T11:12:00.654321987-03:00 ERROR nove dígitos com fuso\n"
+            "2026-12-05T14:12:00.900000Z ERROR controle de seis dígitos\n"
+            "2026-12-05T14:12:00.1234567890Z ERROR dez dígitos inválidos\n",
+            encoding="utf-8",
+        )
+        self.cli("importar", str(arquivo), check=True)
+        saida = self.cli(
+            "pesquisar", "--todos", "--desde", "2026-12-05T14:12:00.123456000Z",
+            "--ate", "2026-12-05T14:12:01Z", check=True,
+        ).stdout
+        for data, nivel, mensagem in (
+            ("123456", "ERROR", "nove dígitos em UTC"),
+            ("700000", "WARNING", "um dígito com fuso"),
+            ("654321", "ERROR", "nove dígitos com fuso"),
+            ("900000", "ERROR", "controle de seis dígitos"),
+        ):
+            with self.subTest(mensagem=mensagem):
+                self.assertTrue(any(
+                    linha.startswith(f"2026-12-05T14:12:00.{data}+00:00 {nivel} ")
+                    and linha.endswith(mensagem)
+                    for linha in saida.splitlines()
+                ), saida)
+        self.assertNotIn("dez dígitos inválidos", saida)
