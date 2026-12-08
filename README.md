@@ -34,10 +34,10 @@ Export or copy a closed log file from the server or hosting platform. Import it 
 ```bash
 python analisador.py importar "/caminho/site.log" --site "Portal"
 python analisador.py pesquisar --site "Portal"
-python analisador.py pesquisar --site "Portal" --todos --texto "pagamento"
+python analisador.py pesquisar --site "Portal" --nivel WARNING --texto "pagamento"
 ```
 
-Results prioritize critical events and errors, then possible errors identified through keywords. Each result includes its source and line number. Omit `--site` to search every import. Use `--limite` to change the default maximum of 30 results.
+Results prioritize critical events and errors, then possible errors identified through keywords. Use `--nivel` for exactly one severity or `--todos` for all severities; the two options cannot be combined. Each result includes its source and line number. Omit `--site` to search every import. Use `--limite` to change the default maximum of 30 results.
 
 The tool also accepts common Nginx/Apache access logs (HTTP 5xx as errors and 4xx as warnings) and newline-delimited JSON with recognized level or status fields. Unknown UTF-8 lines remain searchable with `--todos`; terms such as “erro” and “exception” classify them as possible errors. Lines with no recognized timestamp are marked “sem data”.
 

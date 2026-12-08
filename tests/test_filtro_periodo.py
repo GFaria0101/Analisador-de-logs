@@ -108,3 +108,33 @@ class FiltroPeriodoTest(unittest.TestCase):
                     for linha in saida.splitlines()
                 ), saida)
         self.assertNotIn("dez dígitos inválidos", saida)
+
+    def test_nivel_exato_combina_com_site_texto_e_periodo(self):
+        arquivo = self.arquivo.with_name("outro.log")
+        arquivo.write_text(
+            "2026-12-05T14:00:00.600000Z WARN aviso em outro site\n"
+            "2026-12-05T14:00:00.600000Z CRITICAL aviso crítico\n",
+            encoding="utf-8",
+        )
+        self.cli("importar", str(arquivo), "--site", "Outro", check=True)
+        args = (
+            "pesquisar", "--nivel", "warning", "--texto", "AVISO",
+            "--desde", "2026-12-05T14:00:00Z", "--ate", "2026-12-05T14:00:01Z",
+        )
+        saida = self.cli(*args, check=True).stdout
+        self.assertIn("aviso no intervalo", saida)
+        self.assertIn("aviso em outro site", saida)
+        self.assertNotIn("aviso crítico", saida)
+        portal = self.cli(*args, "--site", "Portal", check=True).stdout
+        self.assertIn("aviso no intervalo", portal)
+        self.assertNotIn("aviso em outro site", portal)
+
+    def test_pesquisa_rejeita_nivel_invalido_e_conflito_com_todos(self):
+        for opcoes, trecho in (
+            (("--nivel", "inexistente"), "INEXISTENTE"),
+            (("--todos", "--nivel", "INFO"), "--todos"),
+        ):
+            with self.subTest(opcoes=opcoes):
+                resultado = self.cli("pesquisar", *opcoes)
+                self.assertEqual(resultado.returncode, 2)
+                self.assertIn(trecho, resultado.stderr.splitlines()[-1])

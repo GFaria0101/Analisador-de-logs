@@ -34,10 +34,10 @@ Exporte ou copie um arquivo de log fechado do servidor ou da plataforma de hospe
 ```bash
 python analisador.py importar "/caminho/site.log" --site "Portal"
 python analisador.py pesquisar --site "Portal"
-python analisador.py pesquisar --site "Portal" --todos --texto "pagamento"
+python analisador.py pesquisar --site "Portal" --nivel WARNING --texto "pagamento"
 ```
 
-A pesquisa prioriza eventos críticos e erros, seguidos de possíveis erros encontrados por palavras-chave. Ela mostra a origem e o número da linha de cada resultado. Sem `--site`, pesquisa todas as importações. Use `--limite` para mudar o máximo de 30 resultados.
+A pesquisa prioriza eventos críticos e erros, seguidos de possíveis erros encontrados por palavras-chave. Use `--nivel` para buscar um nível específico ou `--todos` para incluir todos os níveis; as duas opções não podem ser combinadas. A pesquisa mostra a origem e o número da linha de cada resultado. Sem `--site`, pesquisa todas as importações. Use `--limite` para mudar o máximo de 30 resultados.
 
 Além do formato inicial, o programa lê logs de acesso no formato comum de Nginx/Apache (HTTP 5xx como erro e 4xx como aviso) e JSON com um objeto por linha e campos reconhecidos de nível ou status. Cada linha de texto UTF-8 de um formato desconhecido fica pesquisável com `--todos`. Palavras como “erro” e “exception” nessas linhas geram uma classificação de possível erro. Linhas sem data reconhecida aparecem como “sem data”.
 

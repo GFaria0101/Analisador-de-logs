@@ -10,7 +10,7 @@ import re
 import sqlite3
 
 
-VERSAO = "1.4.2"
+VERSAO = "1.5.0"
 
 LINHA = re.compile(
     r"(?P<data>\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}"
@@ -169,12 +169,13 @@ def resumir(banco, nivel):
             print(f"{data} {ascii(mensagem) if not mensagem.isprintable() else mensagem}")
 
 
-def pesquisar(banco, site, termo, todos, limite, desde=None, ate=None):
+def pesquisar(banco, site, termo, todos, limite, desde=None, ate=None, nivel=None):
     resultados = banco.execute(
         """
         SELECT e.data_utc, e.nivel, i.origem, e.linha, e.mensagem
         FROM eventos e JOIN importacoes i ON i.id = e.importacao_id
-        WHERE (? OR e.nivel IN ('ERROR', 'CRITICAL', 'POSSIVEL_ERRO'))
+        WHERE ((? IS NULL AND (? OR e.nivel IN ('ERROR', 'CRITICAL', 'POSSIVEL_ERRO')))
+              OR e.nivel = ?)
           AND (? IS NULL OR EXISTS (
               SELECT 1 FROM sites s WHERE s.importacao_id = i.id AND s.site = ?
           ))
@@ -187,7 +188,7 @@ def pesquisar(banco, site, termo, todos, limite, desde=None, ate=None):
         LIMIT ?
         """,
         (
-            todos, site, site, termo, termo.casefold() if termo else termo,
+            nivel, todos, nivel, site, site, termo, termo.casefold() if termo else termo,
             desde, desde, ate, ate, limite,
         ),
     ).fetchall()
@@ -210,7 +211,12 @@ def main():
     consulta = comandos.add_parser("pesquisar", help="Pesquisar erros e possíveis erros")
     consulta.add_argument("--site")
     consulta.add_argument("--texto", help="Buscar pelas palavras na mensagem")
-    consulta.add_argument("--todos", action="store_true", help="Incluir todos os níveis")
+    selecao_nivel = consulta.add_mutually_exclusive_group()
+    selecao_nivel.add_argument("--todos", action="store_true", help="Incluir todos os níveis")
+    selecao_nivel.add_argument(
+        "--nivel", type=str.upper, choices=sorted(NIVEIS | {"POSSIVEL_ERRO"}),
+        help="Incluir apenas eventos do nível escolhido",
+    )
     consulta.add_argument("--limite", type=int, default=30)
     consulta.add_argument("--desde", type=limite_utc, help="Início inclusivo em ISO 8601 (UTC sem fuso)")
     consulta.add_argument("--ate", type=limite_utc, help="Fim exclusivo em ISO 8601 (UTC sem fuso)")
@@ -233,7 +239,10 @@ def main():
                 importar(banco, args.arquivo, args.site)
             elif args.comando == "pesquisar":
                 banco.create_function("casefold", 1, str.casefold)
-                pesquisar(banco, args.site, args.texto, args.todos, args.limite, args.desde, args.ate)
+                pesquisar(
+                    banco, args.site, args.texto, args.todos, args.limite,
+                    args.desde, args.ate, nivel=args.nivel,
+                )
             else:
                 resumir(banco, args.nivel)
     except (OSError, UnicodeError, sqlite3.Error) as erro:
