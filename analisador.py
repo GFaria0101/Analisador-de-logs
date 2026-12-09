@@ -10,7 +10,7 @@ import re
 import sqlite3
 
 
-VERSAO = "1.5.0"
+VERSAO = "1.6.0"
 
 LINHA = re.compile(
     r"(?P<data>\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}"
@@ -149,21 +149,42 @@ def importar(banco, arquivo, site):
     print(f"Eventos importados: {total} | Linhas sem classificação estruturada: {sem_classificacao}")
 
 
-def resumir(banco, nivel):
+def resumir(banco, nivel, site=None):
+    escopo = """
+        WITH importacoes_do_resumo AS (
+            SELECT id, invalidas FROM importacoes
+            WHERE :site IS NULL OR id IN (
+                SELECT importacao_id FROM sites WHERE site = :site
+            )
+        )
+    """
+    parametros = {"site": site, "nivel": nivel}
     for nome, total in banco.execute(
-        "SELECT nivel, COUNT(*) FROM eventos GROUP BY nivel ORDER BY COUNT(*) DESC, nivel"
+        escopo + """
+        SELECT nivel, COUNT(*) FROM eventos
+        WHERE importacao_id IN (SELECT id FROM importacoes_do_resumo)
+        GROUP BY nivel ORDER BY COUNT(*) DESC, nivel
+        """,
+        parametros,
     ):
         print(f"{nome}: {total}")
 
-    invalidas, = banco.execute("SELECT COALESCE(SUM(invalidas), 0) FROM importacoes").fetchone()
+    invalidas, = banco.execute(
+        escopo + "SELECT COALESCE(SUM(invalidas), 0) FROM importacoes_do_resumo",
+        parametros,
+    ).fetchone()
     print(f"Linhas sem classificação estruturada: {invalidas}")
 
     if nivel:
         print(f"Últimos eventos de nível {nivel} (até 10)")
         for data, mensagem in banco.execute(
-            "SELECT data_utc, mensagem FROM eventos WHERE nivel = ? "
-            "ORDER BY data_utc DESC, importacao_id DESC, linha DESC LIMIT 10",
-            (nivel,),
+            escopo + """
+            SELECT data_utc, mensagem FROM eventos
+            WHERE nivel = :nivel
+              AND importacao_id IN (SELECT id FROM importacoes_do_resumo)
+            ORDER BY data_utc DESC, importacao_id DESC, linha DESC LIMIT 10
+            """,
+            parametros,
         ):
             # Escapa caracteres de controle antes de exibir texto vindo do log.
             print(f"{data} {ascii(mensagem) if not mensagem.isprintable() else mensagem}")
@@ -222,6 +243,7 @@ def main():
     consulta.add_argument("--ate", type=limite_utc, help="Fim exclusivo em ISO 8601 (UTC sem fuso)")
 
     resumo = comandos.add_parser("resumo", help="Contar eventos por nível")
+    resumo.add_argument("--site", help="Restringir o resumo ao site escolhido")
     resumo.add_argument("--nivel", type=str.upper, choices=("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"))
     args = cli.parse_args()
 
@@ -244,7 +266,7 @@ def main():
                     args.desde, args.ate, nivel=args.nivel,
                 )
             else:
-                resumir(banco, args.nivel)
+                resumir(banco, args.nivel, site=args.site)
     except (OSError, UnicodeError, sqlite3.Error) as erro:
         cli.exit(1, f"Erro: {erro}\n")
 

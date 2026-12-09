@@ -33,9 +33,12 @@ Exporte ou copie um arquivo de log fechado do servidor ou da plataforma de hospe
 
 ```bash
 python analisador.py importar "/caminho/site.log" --site "Portal"
+python analisador.py resumo --site "Portal" --nivel ERROR
 python analisador.py pesquisar --site "Portal"
 python analisador.py pesquisar --site "Portal" --nivel WARNING --texto "pagamento"
 ```
+
+Para ver contagens e eventos recentes de um único site, use `resumo --site`. Sem indicar um site, o resumo considera todas as importações.
 
 A pesquisa prioriza eventos críticos e erros, seguidos de possíveis erros encontrados por palavras-chave. Use `--nivel` para buscar um nível específico ou `--todos` para incluir todos os níveis; as duas opções não podem ser combinadas. A pesquisa mostra a origem e o número da linha de cada resultado. Sem `--site`, pesquisa todas as importações. Use `--limite` para mudar o máximo de 30 resultados.
 

@@ -33,9 +33,12 @@ Export or copy a closed log file from the server or hosting platform. Import it 
 
 ```bash
 python analisador.py importar "/caminho/site.log" --site "Portal"
+python analisador.py resumo --site "Portal" --nivel ERROR
 python analisador.py pesquisar --site "Portal"
 python analisador.py pesquisar --site "Portal" --nivel WARNING --texto "pagamento"
 ```
+
+For counts and recent events from just one site, use `resumo --site`. With no site selected, the summary covers all imports.
 
 Results prioritize critical events and errors, then possible errors identified through keywords. Use `--nivel` for exactly one severity or `--todos` for all severities; the two options cannot be combined. Each result includes its source and line number. Omit `--site` to search every import. Use `--limite` to change the default maximum of 30 results.
 
