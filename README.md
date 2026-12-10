@@ -46,6 +46,8 @@ The tool also accepts common Nginx/Apache access logs (HTTP 5xx as errors and 4x
 
 Collection is file-based. Server-side logs require access to the hosting platform or server. Browser errors require an export or instrumentation. If an older version discarded lines, recover them by importing the original files into a new database.
 
+For scripts, use `python analisador.py pesquisar --site "Portal" --formato jsonl` to print one JSON object per line. Each object has `data_utc`, `nivel`, `origem`, `linha`, and `mensagem`. Missing timestamps are `null`; no matches produce no output. Filters, order, and limits stay the same. The default format is still human-readable text. Review messages and local file paths before sharing the output.
+
 ## Search by time range
 
 Use the start and end of an incident to narrow the results. Both limits are optional and can be combined with site, text, and severity filters:

@@ -10,7 +10,7 @@ import re
 import sqlite3
 
 
-VERSAO = "1.6.0"
+VERSAO = "1.7.0"
 
 LINHA = re.compile(
     r"(?P<data>\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}"
@@ -190,7 +190,7 @@ def resumir(banco, nivel, site=None):
             print(f"{data} {ascii(mensagem) if not mensagem.isprintable() else mensagem}")
 
 
-def pesquisar(banco, site, termo, todos, limite, desde=None, ate=None, nivel=None):
+def pesquisar(banco, site, termo, todos, limite, desde=None, ate=None, nivel=None, formato="texto"):
     resultados = banco.execute(
         """
         SELECT e.data_utc, e.nivel, i.origem, e.linha, e.mensagem
@@ -212,11 +212,22 @@ def pesquisar(banco, site, termo, todos, limite, desde=None, ate=None, nivel=Non
             nivel, todos, nivel, site, site, termo, termo.casefold() if termo else termo,
             desde, desde, ate, ate, limite,
         ),
-    ).fetchall()
+    )
+    encontrou = False
     for data, nivel, origem, linha, mensagem in resultados:
-        print(f"{data or 'sem data'} {nivel} {origem!r}:{linha} "
-              f"{mensagem if mensagem.isprintable() else repr(mensagem)}")
-    if not resultados:
+        encontrou = True
+        if formato == "jsonl":
+            print(json.dumps({
+                "data_utc": data or None,
+                "nivel": nivel,
+                "origem": origem,
+                "linha": linha,
+                "mensagem": mensagem,
+            }, ensure_ascii=True))
+        else:
+            print(f"{data or 'sem data'} {nivel} {origem!r}:{linha} "
+                  f"{mensagem if mensagem.isprintable() else repr(mensagem)}")
+    if not encontrou and formato == "texto":
         print("Nenhum evento encontrado.")
 
 
@@ -239,6 +250,10 @@ def main():
         help="Incluir apenas eventos do nível escolhido",
     )
     consulta.add_argument("--limite", type=int, default=30)
+    consulta.add_argument(
+        "--formato", choices=("texto", "jsonl"), default="texto",
+        help="Formato de saída: texto legível (padrão) ou um objeto JSON por linha",
+    )
     consulta.add_argument("--desde", type=limite_utc, help="Início inclusivo em ISO 8601 (UTC sem fuso)")
     consulta.add_argument("--ate", type=limite_utc, help="Fim exclusivo em ISO 8601 (UTC sem fuso)")
 
@@ -263,7 +278,7 @@ def main():
                 banco.create_function("casefold", 1, str.casefold)
                 pesquisar(
                     banco, args.site, args.texto, args.todos, args.limite,
-                    args.desde, args.ate, nivel=args.nivel,
+                    args.desde, args.ate, nivel=args.nivel, formato=args.formato,
                 )
             else:
                 resumir(banco, args.nivel, site=args.site)
