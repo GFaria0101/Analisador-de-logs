@@ -13,7 +13,7 @@ python analisador.py importar exemplos/aplicacao.log
 python analisador.py resumo --nivel ERROR
 ```
 
-The default database is `logs.sqlite3` in the current directory. Use `--banco caminho.sqlite3` before a subcommand to select a different database.
+The default database is `logs.sqlite3` in the current directory. Use `--banco caminho.sqlite3` before a subcommand to select a different database. Only `importar` creates a database. `pesquisar` and `resumo` open the existing database read-only and exit with an error if it is missing.
 
 ## Input format
 

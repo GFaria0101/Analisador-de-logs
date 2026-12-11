@@ -10,7 +10,7 @@ import re
 import sqlite3
 
 
-VERSAO = "1.7.0"
+VERSAO = "1.7.1"
 
 LINHA = re.compile(
     r"(?P<data>\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}"
@@ -231,6 +231,19 @@ def pesquisar(banco, site, termo, todos, limite, desde=None, ate=None, nivel=Non
         print("Nenhum evento encontrado.")
 
 
+def abrir_banco_para_consulta(caminho):
+    uri = caminho.absolute().as_uri() + "?mode=ro"
+    try:
+        return sqlite3.connect(uri, uri=True)
+    except sqlite3.OperationalError as erro:
+        if not caminho.exists():
+            raise FileNotFoundError(
+                f"Banco não encontrado: {str(caminho)!r}. "
+                "Confira --banco ou use importar para criar o banco."
+            ) from erro
+        raise
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--version", action="version", version=VERSAO,
@@ -269,12 +282,15 @@ def main():
             consulta.error("--desde deve ser anterior a --ate")
 
     try:
-        with closing(sqlite3.connect(args.banco)) as banco:
-            banco.execute("PRAGMA foreign_keys = ON")
-            banco.executescript(ESQUEMA)
-            if args.comando == "importar":
+        if args.comando == "importar":
+            with closing(sqlite3.connect(args.banco)) as banco:
+                banco.execute("PRAGMA foreign_keys = ON")
+                banco.executescript(ESQUEMA)
                 importar(banco, args.arquivo, args.site)
-            elif args.comando == "pesquisar":
+            return
+
+        with closing(abrir_banco_para_consulta(args.banco)) as banco:
+            if args.comando == "pesquisar":
                 banco.create_function("casefold", 1, str.casefold)
                 pesquisar(
                     banco, args.site, args.texto, args.todos, args.limite,

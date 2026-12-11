@@ -13,7 +13,7 @@ python analisador.py importar exemplos/aplicacao.log
 python analisador.py resumo --nivel ERROR
 ```
 
-Por padrão, o programa usa o arquivo `logs.sqlite3` da pasta atual. Use `--banco caminho.sqlite3` antes do subcomando para escolher outro arquivo.
+Por padrão, o programa usa o arquivo `logs.sqlite3` da pasta atual. Use `--banco caminho.sqlite3` antes do subcomando para escolher outro arquivo. Só `importar` cria um banco. `pesquisar` e `resumo` abrem o banco existente em modo de somente leitura e retornam erro se ele não existir.
 
 ## Formato inicial
 
