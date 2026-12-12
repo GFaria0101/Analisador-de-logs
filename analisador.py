@@ -10,7 +10,7 @@ import re
 import sqlite3
 
 
-VERSAO = "1.7.1"
+VERSAO = "1.8.0"
 
 LINHA = re.compile(
     r"(?P<data>\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}"

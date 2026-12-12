@@ -89,11 +89,13 @@ On the test page, start manual capture and click **Mudar de rota e gerar HTTP 50
 
 1. Start manual capture and reproduce the issue in the same tab.
 2. When an error or HTTP warning is recorded, the analyzer automatically requests a screenshot of the visible area. Identical grouped events share the first screenshot.
-3. Stop capture and select **Exportar relatório HTML** (Export HTML report) to save a report that opens offline.
+3. Stop capture and select **Exportar relatório (HTML + HAR)** to download two files with the same base name: the offline HTML report with images and a HAR containing the HTTP/HTTPS requests observed during capture. If the browser blocks the second download, select **Baixar somente o HAR** (Download HAR only).
 
 Reports include the last 80 main-page clicks with timestamps, elements, and labels when available. An event may include the last observed click up to 15 seconds earlier as a reproduction clue. Clicks in iframes may be absent, and the extension does not record text typed into fields.
 
 Numbered red circles mark up to six recent clicks. When the route or visible area changes, the report can include both the marked click screenshot and the screenshot after the error. The extension stores the last tab screenshot temporarily during capture and exports only images associated with events. Screenshots are reduced when needed and subject to per-capture limits. If the browser declines a screenshot or a limit is reached, the panel shows why. To try full navigation, click **Abrir outra página e gerar erros** on the test page while capture is active. Screenshots may contain sensitive information visible in the tab. Review the report before sharing. The browser generates the report locally.
+
+The HAR includes the first 500 observed HTTP/HTTPS requests from the tab and the contexts it already tracks, with method, URL without parameters, status when available, and approximate timing. It omits headers, cookies, URL credentials, and request and response bodies. The host and path may still contain sensitive information: review the file before sharing. Start a new capture to include a HAR with a report from an older version.
 
 ### Console and network coverage
 

@@ -1,4 +1,4 @@
-importScripts("diagnostico.js", "evidencias.js", "contextos.js", "logs.js");
+importScripts("diagnostico.js", "evidencias.js", "contextos.js", "logs.js", "har.js");
 
 const capturas = new Map();
 const DURACAO_MS = 10000;
@@ -49,7 +49,7 @@ function estadoDaCaptura(captura) {
 }
 
 function relatorioDaCaptura(captura) {
-  return { ...estadoDaCaptura(captura), cliques: captura.cliques, prints: captura.prints };
+  return { ...estadoDaCaptura(captura), cliques: captura.cliques, prints: captura.prints, har: montarHar(captura) };
 }
 
 async function encerrar(tabId, captura, falha = "") {
@@ -92,6 +92,7 @@ async function iniciar(tabId, rapida) {
     caracteresPrint: 0,
     tarefasPrint: new Set(),
     erros: new Map(),
+    har: criarCapturaHar(),
     contextos: new Map(),
     principal: { execucoes: new Map(), frames: new Map(), requisicoes: new Map() },
     falha: "",
@@ -197,6 +198,7 @@ chrome.debugger.onEvent.addListener((alvo, metodo, dados) => {
   } else if (metodo === "Page.navigatedWithinDocument" && dados.frameId === captura.framePrincipal) {
     mudarRota(captura, dados.url, "Mudança de rota na aplicação");
   } else {
+    if (metodo.startsWith("Network.")) tratarEventoHar(captura.har, contexto, metodo, dados);
     tratarLog(captura, contexto, metodo, dados);
   }
 });
@@ -248,7 +250,7 @@ chrome.runtime.onMessage.addListener((mensagem, remetente, responder) => {
           if (!relatorio || exportar) {
             responder(relatorio ?? null);
           } else {
-            const { cliques, ...estado } = relatorio;
+            const { cliques, har, ...estado } = relatorio;
             responder(estado);
           }
         },

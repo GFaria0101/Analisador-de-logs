@@ -3,6 +3,7 @@ const botao = document.querySelector("#iniciar");
 const rapida = document.querySelector("#rapida");
 const parar = document.querySelector("#parar");
 const exportar = document.querySelector("#exportar");
+const baixarSomenteHar = document.querySelector("#baixar-har");
 const estado = document.querySelector("#estado");
 const lista = document.querySelector("#resultados");
 
@@ -91,7 +92,7 @@ function listaDeOcorrencias(erros, prints) {
   return fragmento;
 }
 
-function baixarRelatorio(relatorio) {
+function montarRelatorioHtml(relatorio) {
   const conteudo = document.createElement("main");
   conteudo.append(elemento("h1", "Relatório do Analisador de Logs"));
   if (relatorio.titulo) conteudo.append(elemento("p", relatorio.titulo));
@@ -124,7 +125,7 @@ function baixarRelatorio(relatorio) {
     conteudo.append(elemento("p", "Nenhum clique observado."));
   }
 
-  const html = `<!doctype html><html lang="pt"><head><meta charset="utf-8">
+  return `<!doctype html><html lang="pt"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
 <title>Relatório do Analisador de Logs</title><style>
@@ -134,10 +135,13 @@ li{margin-bottom:1rem}li>span{display:block;white-space:pre-wrap}
 dt{font-weight:600}dd{margin:0 0 .4rem;white-space:pre-wrap}
 figure{margin:1rem 0}img{max-width:100%;height:auto}
 </style></head><body>${conteudo.outerHTML}</body></html>`;
-  const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+}
+
+function baixarArquivo(conteudo, tipo, nome) {
+  const url = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = `relatorio-logs-${new Date().toISOString().replace(/[:.]/g, "-")}.html`;
+  link.download = nome;
   document.body.append(link);
   link.click();
   link.remove();
@@ -162,6 +166,7 @@ async function preparar() {
   site.textContent = aba.title && aba.title !== dominio ? `${aba.title} · ${dominio}` : dominio;
 
   let atualizacao;
+  let ultimoHar;
   async function atualizar() {
     clearTimeout(atualizacao);
     try {
@@ -205,6 +210,10 @@ async function preparar() {
 
   async function enviar(acao, recarregar = false) {
     clearTimeout(atualizacao);
+    if (acao === "iniciar") {
+      ultimoHar = null;
+      baixarSomenteHar.hidden = true;
+    }
     botao.disabled = rapida.disabled = parar.disabled = true;
     try {
       await chrome.runtime.sendMessage({ acao, rapida: recarregar, tabId: aba.id });
@@ -222,12 +231,28 @@ async function preparar() {
     try {
       const relatorio = await chrome.runtime.sendMessage({ acao: "exportar", tabId: aba.id });
       if (!relatorio) throw new Error("A captura não está disponível nesta aba.");
-      baixarRelatorio(relatorio);
+      const nome = `relatorio-logs-${new Date().toISOString().replace(/[:.]/g, "-")}`;
+      baixarArquivo(montarRelatorioHtml(relatorio), "text/html;charset=utf-8", nome + ".html");
+      if (relatorio.har) {
+        ultimoHar = { texto: JSON.stringify(relatorio.har, null, 2), nome: nome + ".har" };
+        baixarSomenteHar.hidden = false;
+        baixarArquivo(ultimoHar.texto, "application/json;charset=utf-8", ultimoHar.nome);
+        const omitidas = relatorio.har.log._requisicoesOmitidas || 0;
+        estado.textContent = "Se o HAR não aparecer nos downloads, clique em Baixar somente o HAR." +
+          (omitidas ? ` O limite foi atingido; ${omitidas} requisições adicionais ficaram fora.` : "");
+      } else {
+        ultimoHar = null;
+        baixarSomenteHar.hidden = true;
+        estado.textContent = "Faça uma nova captura para incluir o HAR.";
+      }
     } catch (erro) {
       estado.textContent = erro.message;
     } finally {
       exportar.disabled = false;
     }
+  });
+  baixarSomenteHar.addEventListener("click", () => {
+    if (ultimoHar) baixarArquivo(ultimoHar.texto, "application/json;charset=utf-8", ultimoHar.nome);
   });
   await atualizar();
 }

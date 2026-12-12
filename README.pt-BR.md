@@ -93,11 +93,13 @@ Para testar essa informação, inicie a captura manual na página local e clique
 
 1. Inicie a captura manual e reproduza a falha na mesma aba.
 2. Ao registar uma ocorrência de erro ou aviso HTTP, o analisador pede automaticamente uma imagem da área visível. Ocorrências idênticas agrupadas compartilham a imagem da primeira ocorrência.
-3. Pare a captura para ver as imagens no painel. Clique em **Exportar relatório HTML** para salvar o diagnóstico e as imagens em um arquivo que abre offline.
+3. Pare a captura para ver as imagens no painel. Clique em **Exportar relatório (HTML + HAR)** para baixar dois arquivos com o mesmo nome-base: o HTML com o diagnóstico e as imagens, e o HAR com as requisições HTTP/HTTPS observadas durante a captura. Se o navegador bloquear o segundo download, clique em **Baixar somente o HAR**.
 
 O relatório inclui os últimos 80 cliques na tela principal, com horário, elemento e rótulo quando disponível. Um erro pode mostrar o último clique observado até 15 segundos antes. Esse clique serve de pista para reprodução. Cliques dentro de iframes podem não aparecer e a extensão não registra o texto digitado nos campos.
 
 Os círculos vermelhos no print marcam até seis cliques recentes, numerados conforme o histórico. Se a rota ou a área visível mudar, o relatório pode mostrar duas imagens: a tela do clique com a marcação e a tela após o erro. Durante a captura, a extensão guarda temporariamente a última imagem da aba e a imagem do último clique para associá-las a um erro. Só as imagens associadas aparecem no relatório. Para testar uma mudança de página completa, clique em **Abrir outra página e gerar erros** na página local com a captura ativa. As imagens são reduzidas quando necessário para caber no relatório e ficam limitadas pelo espaço disponível por captura. Se o navegador recusar a imagem ou atingir o limite, o motivo aparece junto à ocorrência. A imagem inclui o conteúdo visível na aba, incluindo possíveis dados do trabalho. Revise o arquivo antes de compartilhá-lo. O relatório é criado localmente pelo navegador.
+
+O HAR inclui as primeiras 500 requisições HTTP/HTTPS observadas na aba e nos contextos já acompanhados, com método, endereço sem parâmetros, status quando disponível e tempos aproximados. Não inclui cabeçalhos, cookies, credenciais na URL nem corpos de requisição ou resposta. O domínio e o caminho ainda podem conter dados sensíveis: revise o HAR antes de compartilhar. Capture novamente para incluir o HAR em um relatório de uma versão anterior.
 
 ### Cobertura do Console e da rede
 
