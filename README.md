@@ -27,6 +27,8 @@ Timestamps accept up to nine fractional digits. The database and time filters us
 
 Imports are tracked by file path and content. Reimporting an unchanged file leaves totals unchanged. A modified file is imported as a new full version, so use closed log files to avoid counting events twice.
 
+Large files are processed in chunks without loading the entire log into memory. For duplicate detection, the tool may use space in the system temporary directory up to the size of the log.
+
 ## Search by site
 
 Export or copy a closed log file from the server or hosting platform. Import it under the site name:

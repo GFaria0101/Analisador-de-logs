@@ -4,13 +4,15 @@ import argparse
 from contextlib import closing
 from datetime import datetime, timezone
 import hashlib
+from io import TextIOWrapper
 import json
 from pathlib import Path
 import re
 import sqlite3
+from tempfile import TemporaryFile
 
 
-VERSAO = "1.8.0"
+VERSAO = "1.8.1"
 
 LINHA = re.compile(
     r"(?P<data>\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}"
@@ -115,10 +117,21 @@ def interpretar(linha):
 
 def importar(banco, arquivo, site):
     origem = arquivo.resolve()
-    conteudo = origem.read_bytes()
-    linhas = conteudo.decode("utf-8-sig").splitlines()
-    assinatura = hashlib.sha256(conteudo).hexdigest()
+    assinatura = hashlib.sha256()
+    # O hash e a leitura usam os mesmos bytes, mesmo que o original mude.
+    with TemporaryFile(mode="w+b") as copia:
+        with origem.open("rb") as fonte:
+            while bloco := fonte.read(256 * 1024):
+                assinatura.update(bloco)
+                copia.write(bloco)
+        copia.seek(0)
+        with TextIOWrapper(copia, encoding="utf-8-sig", newline="") as texto:
+            # Além de CR/LF, mantém os separadores aceitos por str.splitlines().
+            linhas = (linha for trecho in texto for linha in trecho.splitlines())
+            salvar_importacao(banco, origem, assinatura.hexdigest(), linhas, site)
 
+
+def salvar_importacao(banco, origem, assinatura, linhas, site):
     with banco:
         registro = banco.execute(
             "INSERT INTO importacoes (origem, sha256) VALUES (?, ?) "

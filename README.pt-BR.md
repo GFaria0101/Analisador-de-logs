@@ -27,6 +27,8 @@ Horários aceitam até nove dígitos na fração de segundo. O banco e os filtro
 
 A importação é feita por caminho e conteúdo do arquivo. Repetir a importação do mesmo arquivo intacto mantém os totais. Um arquivo alterado é importado como uma nova versão completa, então use arquivos de log fechados para evitar contar novamente eventos de arquivos que ainda recebem linhas.
 
+Arquivos grandes são processados em partes, sem carregar o log inteiro na memória. Para manter a verificação de duplicatas, o programa pode usar espaço na pasta temporária do sistema equivalente ao tamanho do log.
+
 ## Pesquisa por site
 
 Exporte ou copie um arquivo de log fechado do servidor ou da plataforma de hospedagem. Depois, importe-o com o nome do site:
