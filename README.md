@@ -29,6 +29,8 @@ Imports are tracked by file path and content. Reimporting an unchanged file leav
 
 Large files are processed in chunks without loading the entire log into memory. For duplicate detection, the tool may use space in the system temporary directory up to the size of the log.
 
+Import rotated gzip logs directly, for example: `python analisador.py importar portal.log.1.gz --site Portal`. The contents must be UTF-8. Results show the compressed file as the source, and duplicate detection uses that file’s bytes.
+
 ## Search by site
 
 Export or copy a closed log file from the server or hosting platform. Import it under the site name:

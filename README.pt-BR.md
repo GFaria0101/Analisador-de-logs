@@ -29,6 +29,8 @@ A importação é feita por caminho e conteúdo do arquivo. Repetir a importaç�
 
 Arquivos grandes são processados em partes, sem carregar o log inteiro na memória. Para manter a verificação de duplicatas, o programa pode usar espaço na pasta temporária do sistema equivalente ao tamanho do log.
 
+Importe logs rotacionados em gzip diretamente, por exemplo: `python analisador.py importar portal.log.1.gz --site Portal`. O conteúdo deve ser UTF-8. A origem exibida é o arquivo compactado, e a verificação de duplicatas usa os bytes desse arquivo.
+
 ## Pesquisa por site
 
 Exporte ou copie um arquivo de log fechado do servidor ou da plataforma de hospedagem. Depois, importe-o com o nome do site:

@@ -3,6 +3,7 @@
 import argparse
 from contextlib import closing
 from datetime import datetime, timezone
+import gzip
 import hashlib
 from io import TextIOWrapper
 import json
@@ -10,9 +11,10 @@ from pathlib import Path
 import re
 import sqlite3
 from tempfile import TemporaryFile
+import zlib
 
 
-VERSAO = "1.8.1"
+VERSAO = "1.9.0"
 
 LINHA = re.compile(
     r"(?P<data>\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}"
@@ -125,10 +127,20 @@ def importar(banco, arquivo, site):
                 assinatura.update(bloco)
                 copia.write(bloco)
         copia.seek(0)
-        with TextIOWrapper(copia, encoding="utf-8-sig", newline="") as texto:
-            # Além de CR/LF, mantém os separadores aceitos por str.splitlines().
-            linhas = (linha for trecho in texto for linha in trecho.splitlines())
-            salvar_importacao(banco, origem, assinatura.hexdigest(), linhas, site)
+        try:
+            if origem.suffix.lower() == ".gz":
+                if copia.read(2) != b"\x1f\x8b":
+                    raise gzip.BadGzipFile("Cabeçalho gzip ausente.")
+                copia.seek(0)
+                dados = gzip.GzipFile(fileobj=copia, mode="rb")
+            else:
+                dados = copia
+            with TextIOWrapper(dados, encoding="utf-8-sig", newline="") as texto:
+                # Além de CR/LF, mantém os separadores aceitos por str.splitlines().
+                linhas = (linha for trecho in texto for linha in trecho.splitlines())
+                salvar_importacao(banco, origem, assinatura.hexdigest(), linhas, site)
+        except (gzip.BadGzipFile, EOFError, zlib.error) as erro:
+            raise OSError(f"Arquivo gzip inválido ou incompleto: {str(origem)!r}.") from erro
 
 
 def salvar_importacao(banco, origem, assinatura, linhas, site):
@@ -263,7 +275,7 @@ def main():
                      help="Mostrar a versão e sair")
     cli.add_argument("--banco", type=Path, default=Path("logs.sqlite3"))
     comandos = cli.add_subparsers(dest="comando", required=True)
-    entrada = comandos.add_parser("importar", help="Importar um arquivo UTF-8")
+    entrada = comandos.add_parser("importar", help="Importar um log UTF-8, simples ou compactado em .gz")
     entrada.add_argument("arquivo", type=Path)
     entrada.add_argument("--site", help="Nome do site de origem")
     consulta = comandos.add_parser("pesquisar", help="Pesquisar erros e possíveis erros")
