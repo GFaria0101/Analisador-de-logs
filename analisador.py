@@ -10,11 +10,12 @@ import json
 from pathlib import Path
 import re
 import sqlite3
+import sys
 from tempfile import TemporaryFile
 import zlib
 
 
-VERSAO = "1.9.0"
+VERSAO = "1.9.1"
 
 LINHA = re.compile(
     r"(?P<data>\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}"
@@ -269,7 +270,16 @@ def abrir_banco_para_consulta(caminho):
         raise
 
 
+def saida_utf8():
+    """Usa UTF-8 na saída redirecionada, mesmo com a página de código do Windows."""
+    for fluxo in (sys.stdout, sys.stderr):
+        codificacao = (getattr(fluxo, "encoding", None) or "").replace("-", "").lower()
+        if codificacao != "utf8" and hasattr(fluxo, "reconfigure"):
+            fluxo.reconfigure(encoding="utf-8")
+
+
 def main():
+    saida_utf8()
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--version", action="version", version=VERSAO,
                      help="Mostrar a versão e sair")

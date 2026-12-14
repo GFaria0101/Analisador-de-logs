@@ -1,5 +1,7 @@
 # Log Analyzer
 
+[![Testes](https://github.com/GFaria0101/Analisador-de-logs/actions/workflows/testes.yml/badge.svg)](https://github.com/GFaria0101/Analisador-de-logs/actions/workflows/testes.yml)
+
 **English** · [Português (Brasil)](README.pt-BR.md)
 
 Import application logs into SQLite and summarize events by severity. The command-line tool requires Python 3.10 or later and uses the standard library.
@@ -51,6 +53,8 @@ The tool also accepts common Nginx/Apache access logs (HTTP 5xx as errors and 4x
 Collection is file-based. Server-side logs require access to the hosting platform or server. Browser errors require an export or instrumentation. If an older version discarded lines, recover them by importing the original files into a new database.
 
 For scripts, use `python analisador.py pesquisar --site "Portal" --formato jsonl` to print one JSON object per line. Each object has `data_utc`, `nivel`, `origem`, `linha`, and `mensagem`. Missing timestamps are `null`; no matches produce no output. Filters, order, and limits stay the same. The default format is still human-readable text. Review messages and local file paths before sharing the output.
+
+Output is always written as UTF-8, so redirecting results to a file (for example `> results.txt`) keeps characters that the Windows code page cannot represent.
 
 ## Search by time range
 

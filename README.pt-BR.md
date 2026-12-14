@@ -1,5 +1,7 @@
 # Analisador de Logs
 
+[![Testes](https://github.com/GFaria0101/Analisador-de-logs/actions/workflows/testes.yml/badge.svg)](https://github.com/GFaria0101/Analisador-de-logs/actions/workflows/testes.yml)
+
 [English](README.md) · **Português (Brasil)**
 
 Importa logs de aplicação para SQLite e gera um resumo por nível. Requer Python 3.10 ou superior e usa a biblioteca padrão.
@@ -51,6 +53,8 @@ Além do formato inicial, o programa lê logs de acesso no formato comum de Ngin
 A coleta é por arquivo exportado. Os logs internos de um site dependem do acesso à hospedagem ou ao servidor, e os erros do navegador precisam de uma exportação ou da instrumentação do site. Em bancos antigos, linhas descartadas pela primeira versão só podem ser recuperadas importando os arquivos originais em um banco novo.
 
 Para usar os resultados em scripts, rode `python analisador.py pesquisar --site "Portal" --formato jsonl`. A saída tem um objeto JSON por linha, com `data_utc`, `nivel`, `origem`, `linha` e `mensagem`. Sem data reconhecida, `data_utc` é `null`; sem resultados, a saída fica vazia. Os filtros, a ordem e o limite não mudam. O formato padrão continua sendo texto. Revise as mensagens e os caminhos locais antes de compartilhar a saída.
+
+A saída é sempre gravada em UTF-8. Assim, redirecionar os resultados para um arquivo (por exemplo, `> resultados.txt`) preserva caracteres que a página de código do Windows não representa.
 
 ## Pesquisar por período
 
