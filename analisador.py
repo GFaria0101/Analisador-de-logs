@@ -3,6 +3,7 @@
 import argparse
 from contextlib import closing
 from datetime import datetime, timezone
+import glob
 import gzip
 import hashlib
 from io import TextIOWrapper
@@ -15,7 +16,7 @@ from tempfile import TemporaryFile
 import zlib
 
 
-VERSAO = "1.9.1"
+VERSAO = "1.10.0"
 
 LINHA = re.compile(
     r"(?P<data>\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}"
@@ -116,6 +117,40 @@ def interpretar(linha):
 
     nivel = "POSSIVEL_ERRO" if ERRO_TEXTO.search(linha) else "DESCONHECIDO"
     return "", nivel, linha
+
+
+def expandir_arquivos(argumentos):
+    """Lista os arquivos pedidos, expandindo curingas que o terminal não expandiu."""
+    arquivos, vistos = [], set()
+    for argumento in argumentos:
+        texto = str(argumento)
+        if argumento.exists() or not any(c in texto for c in "*?["):
+            encontrados = [argumento]
+        else:
+            encontrados = [Path(nome) for nome in sorted(glob.glob(texto)) if Path(nome).is_file()]
+            if not encontrados:
+                raise FileNotFoundError(f"Nenhum arquivo corresponde a {texto!r}.")
+        for arquivo in encontrados:
+            chave = arquivo.resolve()
+            if chave not in vistos:
+                vistos.add(chave)
+                arquivos.append(arquivo)
+    return arquivos
+
+
+def importar_varios(banco, arquivos, site):
+    """Importa cada arquivo separadamente e devolve quantos falharam."""
+    falhas = 0
+    for arquivo in arquivos:
+        print(f"{str(arquivo)!r}:")
+        try:
+            importar(banco, arquivo, site)
+        except (OSError, UnicodeError) as erro:
+            falhas += 1
+            print(f"Erro: {erro}", file=sys.stderr)
+    if falhas:
+        print(f"Arquivos com erro: {falhas} de {len(arquivos)}", file=sys.stderr)
+    return falhas
 
 
 def importar(banco, arquivo, site):
@@ -285,8 +320,13 @@ def main():
                      help="Mostrar a versão e sair")
     cli.add_argument("--banco", type=Path, default=Path("logs.sqlite3"))
     comandos = cli.add_subparsers(dest="comando", required=True)
-    entrada = comandos.add_parser("importar", help="Importar um log UTF-8, simples ou compactado em .gz")
-    entrada.add_argument("arquivo", type=Path)
+    entrada = comandos.add_parser(
+        "importar", help="Importar logs UTF-8, simples ou compactados em .gz",
+    )
+    entrada.add_argument(
+        "arquivos", type=Path, nargs="+", metavar="arquivo",
+        help="Um ou mais arquivos; aceita curingas como \"logs/portal.log*\"",
+    )
     entrada.add_argument("--site", help="Nome do site de origem")
     consulta = comandos.add_parser("pesquisar", help="Pesquisar erros e possíveis erros")
     consulta.add_argument("--site")
@@ -321,7 +361,11 @@ def main():
             with closing(sqlite3.connect(args.banco)) as banco:
                 banco.execute("PRAGMA foreign_keys = ON")
                 banco.executescript(ESQUEMA)
-                importar(banco, args.arquivo, args.site)
+                arquivos = expandir_arquivos(args.arquivos)
+                if len(arquivos) == 1:
+                    importar(banco, arquivos[0], args.site)
+                elif importar_varios(banco, arquivos, args.site):
+                    cli.exit(1)
             return
 
         with closing(abrir_banco_para_consulta(args.banco)) as banco:

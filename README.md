@@ -33,6 +33,15 @@ Large files are processed in chunks without loading the entire log into memory. 
 
 Import rotated gzip logs directly, for example: `python analisador.py importar portal.log.1.gz --site Portal`. The contents must be UTF-8. Results show the compressed file as the source, and duplicate detection uses that file’s bytes.
 
+To import several files at once, list them in one command or use a quoted pattern, which also works in PowerShell and Command Prompt:
+
+```bash
+python analisador.py importar portal.log portal.log.1 portal.log.2.gz --site Portal
+python analisador.py importar "logs/portal.log*" --site Portal
+```
+
+Each file is imported separately, with the same duplicate rules. A file listed twice is imported once. If one file fails, the others are still imported; at the end, the program reports how many failed and exits with an error. A pattern that matches no files stops the command before anything is imported.
+
 ## Search by site
 
 Export or copy a closed log file from the server or hosting platform. Import it under the site name:

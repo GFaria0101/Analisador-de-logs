@@ -33,6 +33,15 @@ Arquivos grandes são processados em partes, sem carregar o log inteiro na memó
 
 Importe logs rotacionados em gzip diretamente, por exemplo: `python analisador.py importar portal.log.1.gz --site Portal`. O conteúdo deve ser UTF-8. A origem exibida é o arquivo compactado, e a verificação de duplicatas usa os bytes desse arquivo.
 
+Para importar vários arquivos de uma vez, informe todos no mesmo comando ou use um padrão entre aspas, que funciona também no PowerShell e no Prompt de Comando:
+
+```bash
+python analisador.py importar portal.log portal.log.1 portal.log.2.gz --site Portal
+python analisador.py importar "logs/portal.log*" --site Portal
+```
+
+Cada arquivo é importado separadamente, com as mesmas regras de duplicatas. Um arquivo repetido no comando é importado uma vez. Se um arquivo falhar, os outros continuam sendo importados; no fim, o programa informa quantos falharam e retorna erro. Um padrão sem nenhum arquivo correspondente interrompe o comando antes de importar.
+
 ## Pesquisa por site
 
 Exporte ou copie um arquivo de log fechado do servidor ou da plataforma de hospedagem. Depois, importe-o com o nome do site:
